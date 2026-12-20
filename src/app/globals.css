@@ -1,26 +1,128 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+:root,
+[data-theme="dark"] {
+  --cera-bg: #07080b;
+  --cera-sidebar-bg: #0d0f15;
+  --cera-header-bg: rgba(11, 13, 19, 0.96);
+  --cera-nav-bg: rgba(13, 15, 21, 0.97);
+  --cera-surface: #151923;
+  --cera-surface-elevated: #212636;
+  --cera-nested-bg: #10131c;
+  --cera-input-bg: #0b0d13;
+  --cera-border: #384056;
+  --cera-border-strong: #4b5572;
+  --cera-text: #f9fafb;
+  --cera-text-muted: #d1d5db;
+  --cera-text-subtle: #a3acb9;
+  --cera-orange: #ff6b00;
+  --cera-orange-bright: #ff8c24;
+  --cera-orange-text: #ff943d;
+  --cera-glow: rgba(255, 107, 0, 0.35);
+  --badge-green-bg: rgba(16, 185, 129, 0.16);
+  --badge-green-text: #6ee7b7;
+  --badge-green-border: rgba(16, 185, 129, 0.45);
+  --badge-amber-bg: rgba(245, 158, 11, 0.16);
+  --badge-amber-text: #fcd34d;
+  --badge-amber-border: rgba(245, 158, 11, 0.45);
+  --badge-red-bg: rgba(244, 63, 94, 0.16);
+  --badge-red-text: #fda4af;
+  --badge-red-border: rgba(244, 63, 94, 0.45);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+[data-theme="light"] {
+  --cera-bg: #eef1f6;
+  --cera-sidebar-bg: #ffffff;
+  --cera-header-bg: rgba(255, 255, 255, 0.96);
+  --cera-nav-bg: rgba(255, 255, 255, 0.97);
+  --cera-surface: #ffffff;
+  --cera-surface-elevated: #e8ecf3;
+  --cera-nested-bg: #f6f8fb;
+  --cera-input-bg: #ffffff;
+  --cera-border: #c5cddb;
+  --cera-border-strong: #9aa5b8;
+  --cera-text: #111827;
+  --cera-text-muted: #374151;
+  --cera-text-subtle: #4b5563;
+  --cera-orange: #ff6b00;
+  --cera-orange-bright: #ff8533;
+  --cera-orange-text: #c84b00;
+  --cera-glow: rgba(255, 107, 0, 0.18);
+  --badge-green-bg: #ecfdf5;
+  --badge-green-text: #047857;
+  --badge-green-border: #6ee7b7;
+  --badge-amber-bg: #fffbeb;
+  --badge-amber-text: #b45309;
+  --badge-amber-border: #fcd34d;
+  --badge-red-bg: #fff1f2;
+  --badge-red-text: #be123c;
+  --badge-red-border: #fda4af;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
 }
 
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--cera-bg);
+  color: var(--cera-text);
+  overflow-x: hidden;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--cera-text-subtle);
+  opacity: 0.9;
+}
+
+select option {
+  background-color: var(--cera-surface);
+  color: var(--cera-text);
+}
+
+.cera-card {
+  background: var(--cera-surface);
+  border: 1px solid var(--cera-border);
+  box-shadow: 0 2px 10px -2px rgba(0, 0, 0, 0.25);
+  border-radius: 16px;
+}
+
+.cera-card-glow {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 107, 0, 0.12) 0%,
+    var(--cera-surface) 100%
+  );
+  border: 1px solid rgba(255, 107, 0, 0.7);
+  box-shadow: 0 0 24px -6px var(--cera-glow);
+  border-radius: 16px;
+}
+
+.cera-btn-orange {
+  background: linear-gradient(135deg, #ff6b00 0%, #ff8c1a 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 20px -4px rgba(255, 107, 0, 0.45);
+}
+
+.cera-btn-orange:hover {
+  filter: brightness(1.06);
+}
+
+.cera-signature-halo {
+  background: radial-gradient(
+    circle at center,
+    rgba(255, 107, 0, 0.42) 0%,
+    rgba(255, 107, 0, 0.14) 52%,
+    transparent 75%
+  );
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
