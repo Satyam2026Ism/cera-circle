@@ -1,0 +1,53 @@
+<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="cera-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#141720" />
+      <stop offset="55%" stop-color="#08090C" />
+      <stop offset="100%" stop-color="#0D0F15" />
+    </linearGradient>
+    <radialGradient id="cera-glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(45 32) rotate(90) scale(22 24)">
+      <stop offset="0%" stop-color="#FF6B00" stop-opacity="0.42" />
+      <stop offset="65%" stop-color="#FF6B00" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#FF6B00" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="cera-silver" x1="8" y1="12" x2="64" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="48%" stop-color="#A8B0BE" />
+      <stop offset="100%" stop-color="#E5E7EB" />
+    </linearGradient>
+    <linearGradient id="cera-orange" x1="54" y1="12" x2="112" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFA34D" />
+      <stop offset="52%" stop-color="#FF6B00" />
+      <stop offset="100%" stop-color="#E65100" />
+    </linearGradient>
+  </defs>
+
+  <!-- Obsidian dark badge with subtle metallic border -->
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#cera-bg)" stroke="#2A2F3D" stroke-width="1.5" />
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#cera-glow)" />
+
+  <!-- Centered CERA Signature Emblem -->
+  <g transform="translate(32 32) scale(0.45) translate(-60 -34)">
+    <path
+      d="M57 34C50 22 40 12 27 12C15.5 12 7 21.8 7 34C7 46.2 15.5 56 27 56C40 56 50 46 57 34Z"
+      stroke="url(#cera-silver)"
+      stroke-width="12"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+    <path
+      d="M63 34C70 22 80 12 93 12C104.5 12 113 21.8 113 34C113 46.2 104.5 56 93 56C80 56 70 46 63 34Z"
+      stroke="url(#cera-orange)"
+      stroke-width="12"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+    <path
+      d="M51 25C56 30 64 38 69 43"
+      stroke="#FFFFFF"
+      stroke-opacity="0.55"
+      stroke-width="2.8"
+      stroke-linecap="round"
+    />
+  </g>
+</svg>
