@@ -28,6 +28,7 @@ import {
   exploreListings,
   exploreInterests,
   session as sessionTable,
+  account as accountTable,
 } from "@/db";
 import { AuthenticatedContext } from "@/lib/session";
 import { isAdminEmail } from "@/app/api/v1/admin/verification/route";
@@ -123,6 +124,7 @@ export async function buildMePayload(
     notifs,
     rawPendingInvites,
     integrationsSnapshot,
+    authAccounts,
   ] = await Promise.all([
     db
       .select()
@@ -294,6 +296,12 @@ export async function buildMePayload(
       userId: uid,
       businessId: isBiz ? bizId : null,
     }),
+    db
+      .select({
+        providerId: accountTable.providerId,
+      })
+      .from(accountTable)
+      .where(eq(accountTable.userId, uid)),
   ]);
 
   const joinedBizIds = memberRows
@@ -416,6 +424,7 @@ export async function buildMePayload(
         emailVerified: ctx.user.emailVerified,
         image: ctx.user.image,
         twoFactorEnabled: Boolean(ctx.user.twoFactorEnabled),
+        googleAuthLinked: authAccounts.some((a) => a.providerId === "google"),
         isAdmin: isAdminEmail(ctx.user.email),
       },
       activeContext: {

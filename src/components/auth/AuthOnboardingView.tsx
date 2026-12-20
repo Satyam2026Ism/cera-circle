@@ -22,8 +22,10 @@ import { LAUNCH_INDUSTRIES, ONBOARDING_GOALS } from "@/lib/constants";
 
 export function AuthView({
   onSuccessPath = "/me",
+  initialError = null,
 }: {
   onSuccessPath?: string;
+  initialError?: string | null;
 }) {
   const router = useRouter();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
@@ -34,7 +36,7 @@ export function AuthView({
   const [needs2FA, setNeeds2FA] = useState(false);
   const [agreedTerms, setAgreedTerms] = useState(true);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -102,10 +104,15 @@ export function AuthView({
     setError(null);
     setLoading(true);
     try {
-      await authClient.signIn.social({
+      const res = await authClient.signIn.social({
         provider: "google",
         callbackURL: onSuccessPath,
+        errorCallbackURL: "/login",
       });
+      if (res?.error) {
+        setError(res.error.message || "Google sign-in failed");
+        setLoading(false);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Google sign-in failed");
       setLoading(false);
@@ -177,6 +184,12 @@ export function AuthView({
                 Continue with Google
               </button>
 
+              {error && (
+                <p className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300 leading-relaxed">
+                  {error}
+                </p>
+              )}
+
               <div className="relative flex items-center justify-center">
                 <span className="h-px w-full bg-[var(--cera-border)]" />
                 <span className="bg-[var(--cera-surface)] px-3 text-[11px] text-[var(--cera-text-muted)] uppercase tracking-wider whitespace-nowrap shrink-0">
@@ -196,6 +209,7 @@ export function AuthView({
                       <input
                         type="text"
                         required
+                        autoComplete="name"
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         placeholder="e.g. Gourav Sharma"
@@ -214,6 +228,7 @@ export function AuthView({
                     <input
                       type="email"
                       required
+                      autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@company.com"
@@ -232,6 +247,9 @@ export function AuthView({
                       type="password"
                       required
                       minLength={8}
+                      autoComplete={
+                        mode === "signup" ? "new-password" : "current-password"
+                      }
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="At least 8 characters"
@@ -253,12 +271,6 @@ export function AuthView({
                       Personal and business workspaces remain strictly isolated.
                     </span>
                   </label>
-                )}
-
-                {error && (
-                  <p className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
-                    {error}
-                  </p>
                 )}
 
                 <OrangeButton

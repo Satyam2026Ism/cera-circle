@@ -49,6 +49,9 @@ export const auth = betterAuth({
     }),
     nextCookies(),
   ],
+  onAPIError: {
+    errorURL: "/login",
+  },
   trustedOrigins: [
     "http://localhost:3000",
     "https://*.vercel.app",

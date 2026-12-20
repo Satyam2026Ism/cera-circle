@@ -5,6 +5,7 @@ export interface UserSummary {
   emailVerified: boolean;
   image?: string | null;
   twoFactorEnabled: boolean;
+  googleAuthLinked?: boolean;
   isAdmin?: boolean;
 }
 
