@@ -465,6 +465,7 @@ export async function buildMePayload(
       control: {
         settings: controls || null,
         connectedAccounts: connections,
+        demoCreditsEnabled: process.env.ENABLE_DEMO_CREDITS === "true",
         credits: credits || null,
         creditTransactions: creditLogs,
         supportTickets: tickets,

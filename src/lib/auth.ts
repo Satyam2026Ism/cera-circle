@@ -4,9 +4,11 @@ import { twoFactor } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
+import { sendTransactionalEmail } from "@/lib/email";
 
 const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+const hasResendKey = Boolean(process.env.RESEND_API_KEY?.trim());
 const vercelProdUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
   ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
   : undefined;
@@ -32,8 +34,44 @@ export const auth = betterAuth({
   }),
   emailAndPassword: {
     enabled: true,
-    requireEmailVerification: false,
+    requireEmailVerification: hasResendKey,
   },
+  ...(hasResendKey
+    ? {
+        emailVerification: {
+          sendOnSignUp: true,
+          autoSignInAfterVerification: true,
+          sendVerificationEmail: async ({
+            user,
+            url,
+          }: {
+            user: { email: string; name?: string | null };
+            url: string;
+          }) => {
+            await sendTransactionalEmail({
+              to: user.email,
+              subject: "Verify your CERA Circle email",
+              html: `
+                <div style="font-family: Arial, sans-serif; background:#0A0B0E; color:#FFFFFF; padding:32px; border-radius:12px;">
+                  <h2 style="color:#FF6B00; margin:0 0 12px;">cera. circle</h2>
+                  <p style="font-size:15px; line-height:1.5;">
+                    Hi ${user.name || "there"}, verify your email address to activate your CERA Circle workspace:
+                  </p>
+                  <p style="margin:24px 0;">
+                    <a href="${url}" style="background:#FF6B00; color:#FFFFFF; padding:12px 24px; border-radius:999px; text-decoration:none; font-weight:bold;">
+                      Verify Email Address
+                    </a>
+                  </p>
+                  <p style="color:#9CA3AF; font-size:12px;">
+                    If the button does not open, copy this link: ${url}
+                  </p>
+                </div>
+              `,
+            });
+          },
+        },
+      }
+    : {}),
   socialProviders:
     googleClientId && googleClientSecret
       ? {

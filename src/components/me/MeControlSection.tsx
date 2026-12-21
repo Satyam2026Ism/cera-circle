@@ -68,8 +68,10 @@ export function MeControlSection({
   const [twoFaModal, setTwoFaModal] = useState(false);
   const [twoFaPassword, setTwoFaPassword] = useState("");
   const [totpUri, setTotpUri] = useState<string | null>(null);
+  const [backupCodes, setBackupCodes] = useState<string[]>([]);
   const [totpVerifyCode, setTotpVerifyCode] = useState("");
   const [twoFaLoading, setTwoFaLoading] = useState(false);
+  const [showIdentityAccounts, setShowIdentityAccounts] = useState(false);
 
   const [connModal, setConnModal] = useState<{
     provider: string;
@@ -118,9 +120,15 @@ export function MeControlSection({
           onToast(res.error.message || "Could not start 2FA setup");
           return;
         }
-        const payload = res.data as { totpURI?: string } | null;
+        const payload = res.data as {
+          totpURI?: string;
+          backupCodes?: string[];
+        } | null;
         if (payload?.totpURI) {
           setTotpUri(payload.totpURI);
+        }
+        if (payload?.backupCodes?.length) {
+          setBackupCodes(payload.backupCodes);
         }
       } else {
         const res = await authClient.twoFactor.verifyTotp({
@@ -132,6 +140,7 @@ export function MeControlSection({
         }
         setTwoFaModal(false);
         setTotpUri(null);
+        setBackupCodes([]);
         setTwoFaPassword("");
         setTotpVerifyCode("");
         await onRefresh();
@@ -551,6 +560,32 @@ export function MeControlSection({
                       {totpUri}
                     </p>
                   </div>
+                  {backupCodes.length > 0 && (
+                    <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-bold text-amber-300">
+                          Save Your Recovery Backup Codes
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(backupCodes.join("\n"));
+                            onToast("Backup codes copied!");
+                          }}
+                          className="text-[11px] font-semibold text-[var(--cera-orange-text)] hover:underline cursor-pointer"
+                        >
+                          Copy All
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1 text-[11px] font-mono text-[var(--cera-text)]">
+                        {backupCodes.map((code) => (
+                          <span key={code} className="rounded bg-black/20 px-2 py-0.5">
+                            {code}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <input
                     type="text"
                     inputMode="numeric"
@@ -647,49 +682,77 @@ export function MeControlSection({
           onBack={() => onNavigate("landing")}
         />
 
-        {/* Identity Accounts */}
+        {/* 1. Identity & Contact Channels (collapsible to reduce cognitive load on mobile) */}
         <GlowCard className="p-4 space-y-2.5">
-          <p className="text-xs font-bold">Connected Accounts</p>
-          <div className="space-y-2">
-            {identityProviders.map((meta) => {
-              const rec = connections.find((c) => c.provider === meta.provider);
-              const isConn =
-                rec?.status === "connected" || rec?.status === "verified";
-              return (
-                <div
-                  key={meta.provider}
-                  onClick={() => {
-                    setConnInput(rec?.accountLabel || "");
-                    setConnModal({
-                      provider: meta.provider,
-                      name: meta.name,
-                      placeholder: meta.placeholder,
-                      currentLabel: rec?.accountLabel || "",
-                      isConnected: isConn,
-                    });
-                  }}
-                  className="rounded-xl border border-[var(--cera-border)] bg-[var(--cera-nested-bg)] p-3 flex items-center justify-between gap-2 cursor-pointer hover:border-[#FF6B00]/50"
-                >
-                  <div>
-                    <p className="text-xs font-bold">{meta.name}</p>
-                    <p className="text-[11px] text-[var(--cera-text-muted)]">
-                      {rec?.accountLabel || "Not linked"}
-                    </p>
+          <button
+            type="button"
+            onClick={() => setShowIdentityAccounts((v) => !v)}
+            className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+          >
+            <div>
+              <p className="text-xs font-bold">
+                1. Identity &amp; Contact Channels (
+                {
+                  identityProviders.filter((meta) => {
+                    const rec = connections.find((c) => c.provider === meta.provider);
+                    return rec?.status === "connected" || rec?.status === "verified";
+                  }).length
+                }
+                /{identityProviders.length} linked)
+              </p>
+              <p className="text-[11px] text-[var(--cera-text-muted)]">
+                Manual contact handles (Email/Google OAuth auto-verified)
+              </p>
+            </div>
+            <ChevronRight
+              className={`w-4 h-4 text-[var(--cera-text-muted)] transition-transform ${
+                showIdentityAccounts ? "rotate-90" : ""
+              }`}
+            />
+          </button>
+
+          {showIdentityAccounts && (
+            <div className="space-y-2 pt-1">
+              {identityProviders.map((meta) => {
+                const rec = connections.find((c) => c.provider === meta.provider);
+                const isConn =
+                  rec?.status === "connected" || rec?.status === "verified";
+                return (
+                  <div
+                    key={meta.provider}
+                    onClick={() => {
+                      setConnInput(rec?.accountLabel || "");
+                      setConnModal({
+                        provider: meta.provider,
+                        name: meta.name,
+                        placeholder: meta.placeholder,
+                        currentLabel: rec?.accountLabel || "",
+                        isConnected: isConn,
+                      });
+                    }}
+                    className="rounded-xl border border-[var(--cera-border)] bg-[var(--cera-nested-bg)] p-3 flex items-center justify-between gap-2 cursor-pointer hover:border-[#FF6B00]/50"
+                  >
+                    <div>
+                      <p className="text-xs font-bold">{meta.name}</p>
+                      <p className="text-[11px] text-[var(--cera-text-muted)]">
+                        {rec?.accountLabel || "Not linked"}
+                      </p>
+                    </div>
+                    <StatusBadge
+                      label={
+                        rec?.status === "verified"
+                          ? "Verified"
+                          : isConn
+                          ? "Linked"
+                          : "Add"
+                      }
+                      tone={isConn ? "green" : "neutral"}
+                    />
                   </div>
-                  <StatusBadge
-                    label={
-                      rec?.status === "verified"
-                        ? "Verified"
-                        : isConn
-                        ? "Connected"
-                        : "Connect"
-                    }
-                    tone={isConn ? "green" : "neutral"}
-                  />
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </GlowCard>
 
         {/* External Connectors & Integrations (Gmail, Slack, YouTube, Tally, WhatsApp, Instagram, CRM) */}
@@ -870,35 +933,45 @@ export function MeControlSection({
             <StatusBadge label="Active" tone="green" />
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            {(
-              ["free", "individual", "professional", "cera_pro", "business"] as const
-            ).map((tier) => (
-              <button
-                key={tier}
-                type="button"
-                onClick={async () => {
-                  await fetch("/api/v1/me/control", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      action: "switch_plan_preview",
-                      planTier: tier,
-                    }),
-                  });
-                  await onRefresh();
-                  onToast(`Previewing ${tier.replace(/_/g, " ")} tier`);
-                }}
-                className={`rounded-full px-3 py-1 text-[11px] font-semibold capitalize border cursor-pointer ${
-                  credits?.planTier === tier
-                    ? "bg-[#FF6B00] border-[#FF8C24] text-white"
-                    : "bg-[var(--cera-nested-bg)] border-[var(--cera-border)] text-[var(--cera-text-muted)]"
-                }`}
-              >
-                {tier.replace(/_/g, " ")}
-              </button>
-            ))}
-          </div>
+          {data.control.demoCreditsEnabled ? (
+            <div className="flex items-center gap-2 flex-wrap">
+              {(
+                ["free", "individual", "professional", "cera_pro", "business"] as const
+              ).map((tier) => (
+                <button
+                  key={tier}
+                  type="button"
+                  onClick={async () => {
+                    const res = await fetch("/api/v1/me/control", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        action: "switch_plan_preview",
+                        planTier: tier,
+                      }),
+                    });
+                    if (!res.ok) {
+                      onToast("Plan preview switching is disabled.");
+                      return;
+                    }
+                    await onRefresh();
+                    onToast(`Previewing ${tier.replace(/_/g, " ")} tier`);
+                  }}
+                  className={`rounded-full px-3 py-1 text-[11px] font-semibold capitalize border cursor-pointer ${
+                    credits?.planTier === tier
+                      ? "bg-[#FF6B00] border-[#FF8C24] text-white"
+                      : "bg-[var(--cera-nested-bg)] border-[var(--cera-border)] text-[var(--cera-text-muted)]"
+                  }`}
+                >
+                  {tier.replace(/_/g, " ")}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="text-[11px] text-[var(--cera-text-muted)]">
+              Paid memberships &amp; billing upgrades activate in Phase 2.
+            </p>
+          )}
         </GlowCard>
 
         {/* Credits Balance */}
@@ -907,19 +980,21 @@ export function MeControlSection({
             <Coins className="w-5 h-5 text-[var(--cera-orange-text)]" />
             <div>
               <p className="text-xs text-[var(--cera-text-muted)]">
-                Credits Balance (Demo Allowance)
+                Credits Balance {data.control.demoCreditsEnabled ? "(Demo Allowance)" : ""}
               </p>
               <p className="text-xl font-extrabold tabular-nums">
                 {(credits?.balance ?? 2450).toLocaleString()}
               </p>
             </div>
           </div>
-          <OrangeButton
-            onClick={() => setTopUpOpen(true)}
-            className="px-4 py-1.5 text-xs"
-          >
-            Top Up
-          </OrangeButton>
+          {data.control.demoCreditsEnabled && (
+            <OrangeButton
+              onClick={() => setTopUpOpen(true)}
+              className="px-4 py-1.5 text-xs"
+            >
+              Top Up
+            </OrangeButton>
+          )}
         </GlowCard>
 
         {/* Usage History */}

@@ -308,7 +308,7 @@ export function MePersonalSection({
         } on CERA Circle:`}
         url={`${
           typeof window !== "undefined" ? window.location.origin : ""
-        }/me`}
+        }/u/${data.user.id}`}
         onCopied={(msg) => onToast(msg)}
       />
     </ModalSheet>
@@ -362,9 +362,18 @@ export function MePersonalSection({
           subtitle={`Reflects customer-facing fields (Visibility: ${visibility.replace(/_/g, " ")})`}
           onBack={() => onNavigate("landing")}
           rightSlot={
-            <OutlineButton onClick={shareProfile}>
-              <Share2 className="w-3.5 h-3.5" /> Share
-            </OutlineButton>
+            <div className="flex items-center gap-2">
+              <Link
+                href={`/u/${data.user.id}`}
+                target="_blank"
+                className="rounded-full border border-[var(--cera-border)] bg-[var(--cera-nested-bg)] px-3 py-1.5 text-xs font-semibold hover:border-[#FF6B00]/60"
+              >
+                Live Page ↗
+              </Link>
+              <OutlineButton onClick={shareProfile}>
+                <Share2 className="w-3.5 h-3.5" /> Share
+              </OutlineButton>
+            </div>
           }
         />
 
@@ -420,8 +429,22 @@ export function MePersonalSection({
             </div>
 
             <div className="grid grid-cols-2 gap-2">
-              <OrangeButton className="py-2 text-xs">Connect</OrangeButton>
-              <OutlineButton className="py-2 text-xs">View Work</OutlineButton>
+              <OrangeButton
+                onClick={() =>
+                  onToast(
+                    "Preview mode: public visitors use this button to send connection requests on Circle."
+                  )
+                }
+                className="py-2 text-xs"
+              >
+                Connect
+              </OrangeButton>
+              <Link
+                href="/work"
+                className="inline-flex items-center justify-center rounded-full border border-[var(--cera-border)] bg-[var(--cera-nested-bg)] py-2 text-xs font-semibold hover:border-[#FF6B00]/60"
+              >
+                View Work
+              </Link>
             </div>
             <Link
               href="/explore"

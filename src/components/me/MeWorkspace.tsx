@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Building2, CheckCircle2 } from "lucide-react";
 import { MePayload } from "@/types/cera";
 import {
@@ -43,26 +44,74 @@ export function MeWorkspace({
   inviteToken?: string;
   onRefresh: () => Promise<void>;
 }) {
-  const [section, setSection] = useState<MeSectionTab>(initialSection);
-  const [personalScreen, setPersonalScreen] = useState<PersonalScreen>(
-    initialSection === "personal" && initialScreen
-      ? (initialScreen as PersonalScreen)
-      : "landing"
-  );
-  const [businessScreen, setBusinessScreen] = useState<BusinessScreen>(
-    initialSection === "business" && initialScreen === "create"
-      ? "create"
-      : "selector"
-  );
-  const [ceraScreen, setCeraScreen] = useState<CeraIdentityScreen>("landing");
-  const [controlScreen, setControlScreen] = useState<ControlScreen>(
-    initialSection === "control" &&
-      (initialScreen === "connected_authority" ||
-        initialScreen === "privacy_security" ||
-        initialScreen === "membership_support")
-      ? initialScreen
-      : "landing"
-  );
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  // Derive section and active sub-screen directly from URL search params so browser/mobile Back works smoothly
+  const rawSec = searchParams.get("section");
+  const rawScr = searchParams.get("screen");
+
+  const section: MeSectionTab = rawSec
+    ? rawSec === "integrations" || rawSec === "control"
+      ? "control"
+      : rawSec === "business"
+      ? "business"
+      : rawSec === "cera_identity" || rawSec === "cera-identity"
+      ? "cera_identity"
+      : "personal"
+    : initialSection;
+
+  const personalScreen: PersonalScreen =
+    section === "personal"
+      ? ((rawScr || initialScreen || "landing") as PersonalScreen)
+      : "landing";
+
+  const businessScreen: BusinessScreen =
+    section === "business"
+      ? ((rawScr || (initialScreen === "create" ? "create" : "selector")) as BusinessScreen)
+      : "selector";
+
+  const ceraScreen: CeraIdentityScreen =
+    section === "cera_identity"
+      ? ((rawScr || initialScreen || "landing") as CeraIdentityScreen)
+      : "landing";
+
+  const controlScreen: ControlScreen =
+    section === "control"
+      ? ((rawSec === "integrations"
+          ? "connected_authority"
+          : rawScr || initialScreen || "landing") as ControlScreen)
+      : "landing";
+
+  function pushMeRoute(nextSection: MeSectionTab, nextScreen?: string) {
+    const params = new URLSearchParams();
+    if (nextSection !== "personal") {
+      params.set("section", nextSection);
+    }
+    const defaultScr = nextSection === "business" ? "selector" : "landing";
+    if (nextScreen && nextScreen !== defaultScr) {
+      params.set("screen", nextScreen);
+    }
+    const qs = params.toString();
+    router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }
+
+  function navigatePersonal(next: PersonalScreen) {
+    pushMeRoute("personal", next);
+  }
+
+  function navigateBusiness(next: BusinessScreen) {
+    pushMeRoute("business", next);
+  }
+
+  function navigateCera(next: CeraIdentityScreen) {
+    pushMeRoute("cera_identity", next);
+  }
+
+  function navigateControl(next: ControlScreen) {
+    pushMeRoute("control", next);
+  }
   const [selectedBizId, setSelectedBizId] = useState<string | null>(
     data.activeContext.businessId || data.businesses[0]?.id || null
   );
@@ -110,8 +159,7 @@ export function MeWorkspace({
         setInvitePreview(null);
         if (decision === "accept" && payload.businessId) {
           setSelectedBizId(payload.businessId);
-          setSection("business");
-          setBusinessScreen("overview");
+          pushMeRoute("business", "overview");
           showToast("Joined business workspace!");
         } else {
           showToast("Invitation declined");
@@ -139,8 +187,8 @@ export function MeWorkspace({
 
   return (
     <div className="space-y-4">
-      {/* Screen 01 Primary 4-Section Pill Switcher: Personal | Business | CERA Identity | Control */}
-      <div className="grid grid-cols-4 gap-1.5 rounded-2xl bg-[var(--cera-surface)] p-1.5 border border-[var(--cera-border-strong)] shadow-sm">
+      {/* Screen 01 Primary 4-Section Pill Switcher: scrollable on narrow phones so "CERA Identity" never clips */}
+      <div className="flex overflow-x-auto sm:grid sm:grid-cols-4 gap-1.5 rounded-2xl bg-[var(--cera-surface)] p-1.5 border border-[var(--cera-border-strong)] shadow-sm">
         {tabs.map((tab) => {
           const active = section === tab.id;
           return (
@@ -148,13 +196,12 @@ export function MeWorkspace({
               key={tab.id}
               type="button"
               onClick={() => {
-                setSection(tab.id);
-                if (tab.id === "personal") setPersonalScreen("landing");
-                if (tab.id === "business") setBusinessScreen("selector");
-                if (tab.id === "cera_identity") setCeraScreen("landing");
-                if (tab.id === "control") setControlScreen("landing");
+                if (tab.id === "personal") pushMeRoute("personal", "landing");
+                if (tab.id === "business") pushMeRoute("business", "selector");
+                if (tab.id === "cera_identity") pushMeRoute("cera_identity", "landing");
+                if (tab.id === "control") pushMeRoute("control", "landing");
               }}
-              className={`rounded-xl py-2 px-1.5 text-[11px] sm:text-xs font-semibold transition-all cursor-pointer truncate border ${
+              className={`shrink-0 whitespace-nowrap rounded-xl py-2 px-3 sm:px-1.5 text-[11px] sm:text-xs font-semibold transition-all cursor-pointer border ${
                 active
                   ? "cera-btn-orange border-[#FF8C24] text-white"
                   : "bg-[var(--cera-nested-bg)] border-[var(--cera-border)] text-[var(--cera-text-muted)] hover:border-[#FF6B00]/60 hover:text-[var(--cera-text)]"
@@ -211,12 +258,12 @@ export function MeWorkspace({
 
       {section === "personal" && (
         <MePersonalSection
+          key={`${data.personal.profile?.fullName ?? ""}:${data.personal.profile?.designation ?? ""}:${data.personal.profile?.bio ?? ""}:${data.personal.profile?.location ?? ""}:${data.personal.profile?.industry ?? ""}:${data.personal.profile?.avatarUrl ?? ""}`}
           data={data}
           screen={personalScreen}
-          onNavigate={setPersonalScreen}
+          onNavigate={navigatePersonal}
           onGoToBusiness={() => {
-            setSection("business");
-            setBusinessScreen("selector");
+            navigateBusiness("selector");
           }}
           onRefresh={onRefresh}
           onToast={showToast}
@@ -229,7 +276,7 @@ export function MeWorkspace({
           screen={businessScreen}
           selectedBusinessId={selectedBizId}
           onSelectBusiness={setSelectedBizId}
-          onNavigate={setBusinessScreen}
+          onNavigate={navigateBusiness}
           onRefresh={onRefresh}
           onToast={showToast}
         />
@@ -239,7 +286,7 @@ export function MeWorkspace({
         <MeCeraIdentitySection
           data={data}
           screen={ceraScreen}
-          onNavigate={setCeraScreen}
+          onNavigate={navigateCera}
           onRefresh={onRefresh}
           onToast={showToast}
         />
@@ -249,10 +296,9 @@ export function MeWorkspace({
         <MeControlSection
           data={data}
           screen={controlScreen}
-          onNavigate={setControlScreen}
+          onNavigate={navigateControl}
           onGoToBusiness={() => {
-            setSection("business");
-            setBusinessScreen("selector");
+            navigateBusiness("selector");
           }}
           onRefresh={onRefresh}
           onToast={showToast}

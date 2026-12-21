@@ -277,18 +277,41 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, count: rows.length });
     }
     case "update_task": {
+      const [existingTask] = await db
+        .select()
+        .from(workTasks)
+        .where(eq(workTasks.id, d.id))
+        .limit(1);
+
+      if (!existingTask) {
+        return NextResponse.json({ error: "Task not found" }, { status: 404 });
+      }
+
+      if (existingTask.contextType === "business" && existingTask.businessId) {
+        const access = await checkBusinessAccess(uid, existingTask.businessId);
+        if (!access.allowed) {
+          return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        }
+      } else if (existingTask.ownerUserId !== uid) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+
       await db
         .update(workTasks)
         .set({
           ...(d.status ? { status: d.status } : {}),
           ...(d.executionMethod ? { executionMethod: d.executionMethod } : {}),
         })
-        .where(
-          and(eq(workTasks.id, d.id), eq(workTasks.ownerUserId, uid))
-        );
+        .where(eq(workTasks.id, d.id));
       return NextResponse.json({ ok: true });
     }
     case "save_cera_draft": {
+      if (ctx.activeContextType === "business" && ctx.activeBusinessId) {
+        const access = await checkBusinessAccess(uid, ctx.activeBusinessId);
+        if (!access.allowed) {
+          return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        }
+      }
       const id = newId("drf");
       await db.insert(ceraDrafts).values({
         id,

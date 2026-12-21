@@ -485,6 +485,7 @@ export interface MePayload {
   control: {
     settings: UserControlsRecord | null;
     connectedAccounts: ConnectedAccountRecord[];
+    demoCreditsEnabled?: boolean;
     credits: {
       planTier: string;
       balance: number;

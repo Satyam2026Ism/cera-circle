@@ -60,7 +60,7 @@ function MePageInner() {
         </div>
       )}
       <MeWorkspace
-        key={`${section}:${screen ?? ""}:${inviteToken ?? ""}`}
+        key={inviteToken ?? "me-root"}
         data={data}
         initialSection={section}
         initialScreen={screen}

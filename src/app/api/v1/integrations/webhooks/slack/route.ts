@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import {
   db,
+  integrationConnections,
   integrationExecutionLogs,
   notifications,
   workTasks,
@@ -26,6 +27,7 @@ export async function POST(req: NextRequest) {
 
   let payload: {
     type?: string;
+    team?: { id?: string; domain?: string };
     user?: { id?: string; username?: string; name?: string };
     channel?: { id?: string; name?: string };
     message?: { ts?: string };
@@ -82,6 +84,42 @@ export async function POST(req: NextRequest) {
       text: "CERA task could not be located.",
       replace_original: false,
     });
+  }
+
+  // Verify the Slack workspace (team.id) matches the task's authorized Slack connection
+  const slackConnections = await db
+    .select()
+    .from(integrationConnections)
+    .where(
+      and(
+        eq(integrationConnections.providerKey, "slack"),
+        eq(integrationConnections.status, "connected"),
+        task.contextType === "business" && task.businessId
+          ? and(
+              eq(integrationConnections.contextType, "business"),
+              eq(integrationConnections.businessId, task.businessId)
+            )
+          : and(
+              eq(integrationConnections.contextType, "personal"),
+              eq(integrationConnections.userId, task.ownerUserId)
+            )
+      )
+    )
+    .limit(1);
+
+  const slackConn = slackConnections[0];
+  const expectedTeamId =
+    (slackConn?.metadataJson as Record<string, unknown> | undefined)?.teamId;
+  if (
+    !slackConn ||
+    (typeof expectedTeamId === "string" &&
+      expectedTeamId &&
+      payload.team?.id !== expectedTeamId)
+  ) {
+    return NextResponse.json(
+      { error: "Slack workspace mismatch for target task" },
+      { status: 403 }
+    );
   }
 
   const actor =

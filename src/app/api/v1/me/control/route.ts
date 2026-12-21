@@ -117,6 +117,9 @@ export async function POST(req: NextRequest) {
 
   switch (d.action) {
     case "update_connection": {
+      // Manual channel saves never self-grant "verified" status; only real OAuth/OTP grants verified.
+      const safeStatus =
+        d.status === "disconnected" ? "disconnected" : "connected";
       const existing = await db
         .select()
         .from(connectedAccounts)
@@ -132,8 +135,8 @@ export async function POST(req: NextRequest) {
         await db
           .update(connectedAccounts)
           .set({
-            status: d.status,
-            accountLabel: d.status === "disconnected" ? "" : d.accountLabel,
+            status: safeStatus,
+            accountLabel: safeStatus === "disconnected" ? "" : d.accountLabel,
             updatedAt: new Date(),
           })
           .where(eq(connectedAccounts.id, existing[0].id));
@@ -142,15 +145,21 @@ export async function POST(req: NextRequest) {
           id: newId("conn"),
           userId: uid,
           provider: d.provider,
-          category: "integration",
-          accountLabel: d.accountLabel,
-          status: d.status,
+          category: "identity",
+          accountLabel: safeStatus === "disconnected" ? "" : d.accountLabel,
+          status: safeStatus,
           scopes: [],
         });
       }
       return NextResponse.json({ ok: true });
     }
     case "switch_plan_preview": {
+      if (process.env.ENABLE_DEMO_CREDITS !== "true") {
+        return NextResponse.json(
+          { error: "Plan preview switching is disabled in production." },
+          { status: 403 }
+        );
+      }
       const allowanceMap: Record<string, number> = {
         free: 2500,
         individual: 5000,
@@ -169,6 +178,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true });
     }
     case "demo_topup": {
+      if (process.env.ENABLE_DEMO_CREDITS !== "true") {
+        return NextResponse.json(
+          { error: "Demo credit top-ups are disabled in production." },
+          { status: 403 }
+        );
+      }
       const [acct] = await db
         .select()
         .from(creditAccounts)

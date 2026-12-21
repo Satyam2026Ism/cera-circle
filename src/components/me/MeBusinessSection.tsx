@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import {
   Building2,
   Check,
@@ -1588,9 +1589,37 @@ export function MeBusinessSection({
             </p>
 
             <div className="grid grid-cols-3 gap-2">
-              <OrangeButton className="py-2 text-xs">Connect</OrangeButton>
-              <OutlineButton className="py-2 text-xs">Enquire</OutlineButton>
-              <OutlineButton className="py-2 text-xs">Offerings →</OutlineButton>
+              <OrangeButton
+                onClick={() =>
+                  onToast(
+                    "Preview mode: public visitors use Connect on your live business page."
+                  )
+                }
+                className="py-2 text-xs"
+              >
+                Connect
+              </OrangeButton>
+              <Link
+                href="/explore"
+                className="inline-flex items-center justify-center rounded-full border border-[var(--cera-border)] bg-[var(--cera-nested-bg)] py-2 text-xs font-semibold hover:border-[#FF6B00]/60"
+              >
+                Enquire
+              </Link>
+              <Link
+                href="/explore"
+                className="inline-flex items-center justify-center rounded-full border border-[var(--cera-border)] bg-[var(--cera-nested-bg)] py-2 text-xs font-semibold hover:border-[#FF6B00]/60"
+              >
+                Offerings →
+              </Link>
+            </div>
+            <div className="pt-1">
+              <Link
+                href={`/b/${activeBiz.slug || activeBiz.id}`}
+                target="_blank"
+                className="text-xs font-semibold text-[var(--cera-orange-text)] hover:underline"
+              >
+                Open Live Public Business Page ↗
+              </Link>
             </div>
 
             <div className="grid grid-cols-4 gap-2 pt-2 border-t border-[var(--cera-border)] text-center">
@@ -1647,6 +1676,27 @@ export function MeBusinessSection({
           </OutlineButton>
         }
       />
+
+      {!isActiveBiz && (
+        <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 flex items-center justify-between gap-3">
+          <p className="text-xs text-[var(--cera-text)]">
+            Viewing <strong>{activeBiz.name}</strong> while your active workspace
+            is{" "}
+            <strong>
+              {data.activeContext.type === "business"
+                ? "another business"
+                : "Personal"}
+            </strong>
+            .
+          </p>
+          <OrangeButton
+            onClick={() => switchActiveIdentity("business", activeBiz.id)}
+            className="px-3 py-1 text-xs shrink-0"
+          >
+            Activate Now
+          </OrangeButton>
+        </div>
+      )}
 
       <GlowCard glow={isActiveBiz} className="p-4 space-y-3.5">
         <div className="flex items-center justify-between gap-3">
@@ -1908,7 +1958,7 @@ export function MeBusinessSection({
           message={`Explore ${activeBiz.name} (${activeBiz.industry}) on CERA Circle:`}
           url={`${
             typeof window !== "undefined" ? window.location.origin : ""
-          }/me?section=business`}
+          }/b/${activeBiz.slug || activeBiz.id}`}
           onCopied={(msg) => onToast(msg)}
         />
       </ModalSheet>
