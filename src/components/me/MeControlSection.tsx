@@ -87,6 +87,8 @@ export function MeControlSection({
   >(null);
   const [ticketSubject, setTicketSubject] = useState("");
   const [ticketDetails, setTicketDetails] = useState("");
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   const [topUpOpen, setTopUpOpen] = useState(false);
 
@@ -1047,6 +1049,7 @@ export function MeControlSection({
               onClick={() => {
                 setTicketSubject("Request Account / Data Deletion");
                 setTicketDetails("");
+                setDeleteConfirmText("");
                 setTicketModal("data_delete");
               }}
               className="p-3.5 flex items-center gap-2.5 cursor-pointer"
@@ -1147,53 +1150,117 @@ export function MeControlSection({
         {/* Support Ticket Modal */}
         <ModalSheet
           open={Boolean(ticketModal)}
-          onClose={() => setTicketModal(null)}
+          onClose={() => {
+            setDeleteConfirmText("");
+            setTicketModal(null);
+          }}
           title={
             ticketModal === "dispute"
               ? "Raise a Dispute"
               : ticketModal === "data_delete"
-              ? "Data Deletion Request"
+              ? "Delete Account & Data"
               : "Request Help & Support"
           }
         >
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              await fetch("/api/v1/me/control", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  action: "create_ticket",
-                  ticketType: ticketModal || "help",
-                  subject: ticketSubject,
-                  details: ticketDetails,
-                }),
-              });
-              setTicketModal(null);
-              await onRefresh();
-              onToast("Support request logged");
-            }}
-            className="space-y-3"
-          >
-            <input
-              required
-              value={ticketSubject}
-              onChange={(e) => setTicketSubject(e.target.value)}
-              placeholder="Subject"
-              className="w-full rounded-xl border border-[var(--cera-border)] bg-[var(--cera-input-bg)] px-3.5 py-2.5 text-sm text-[var(--cera-text)] outline-none"
-            />
-            <textarea
-              required
-              rows={3}
-              value={ticketDetails}
-              onChange={(e) => setTicketDetails(e.target.value)}
-              placeholder="Describe your request or issue..."
-              className="w-full rounded-xl border border-[var(--cera-border)] bg-[var(--cera-input-bg)] px-3.5 py-2 text-xs text-[var(--cera-text)] outline-none"
-            />
-            <OrangeButton type="submit" className="w-full">
-              Submit Request
-            </OrangeButton>
-          </form>
+          <div className="space-y-4">
+            {ticketModal === "data_delete" && (
+              <div className="rounded-2xl border border-rose-500/35 bg-rose-500/10 p-3.5 space-y-2.5">
+                <p className="text-xs font-bold text-rose-400">
+                  Delete Personal Account Permanently
+                </p>
+                <p className="text-[11px] text-[var(--cera-text-muted)] leading-relaxed">
+                  Deletes your Personal profile, CERA personal memories, personal
+                  files, and active sessions, and revokes non-owner memberships
+                  while keeping shared Business workspaces intact. Type{" "}
+                  <span className="font-bold text-rose-400">DELETE</span> to
+                  confirm.
+                </p>
+                <input
+                  value={deleteConfirmText}
+                  onChange={(e) => setDeleteConfirmText(e.target.value)}
+                  placeholder='Type "DELETE" to confirm'
+                  className="w-full rounded-xl border border-rose-500/35 bg-[var(--cera-input-bg)] px-3.5 py-2 text-xs text-[var(--cera-text)] outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={
+                    deleteConfirmText.trim() !== "DELETE" || deletingAccount
+                  }
+                  onClick={async () => {
+                    setDeletingAccount(true);
+                    try {
+                      const res = await fetch("/api/v1/me/control", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          action: "delete_my_account",
+                          confirmText: "DELETE",
+                        }),
+                      });
+                      const json = await res.json().catch(() => ({}));
+                      if (!res.ok) {
+                        onToast(json.error || "Could not delete personal account");
+                        return;
+                      }
+                      await authClient.signOut().catch(() => {});
+                      setTicketModal(null);
+                      router.push("/login");
+                      router.refresh();
+                    } finally {
+                      setDeletingAccount(false);
+                    }
+                  }}
+                  className="w-full rounded-full bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-500 disabled:opacity-40 cursor-pointer"
+                >
+                  {deletingAccount
+                    ? "Deleting Personal Data..."
+                    : "Delete Personal Account Permanently"}
+                </button>
+                <p className="text-[10px] text-center text-[var(--cera-text-muted)] pt-1">
+                  — or log a retention / manual deletion ticket below —
+                </p>
+              </div>
+            )}
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                await fetch("/api/v1/me/control", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    action: "create_ticket",
+                    ticketType: ticketModal || "help",
+                    subject: ticketSubject,
+                    details: ticketDetails,
+                  }),
+                });
+                setTicketModal(null);
+                await onRefresh();
+                onToast("Support request logged");
+              }}
+              className="space-y-3"
+            >
+              <input
+                required
+                value={ticketSubject}
+                onChange={(e) => setTicketSubject(e.target.value)}
+                placeholder="Subject"
+                className="w-full rounded-xl border border-[var(--cera-border)] bg-[var(--cera-input-bg)] px-3.5 py-2.5 text-sm text-[var(--cera-text)] outline-none"
+              />
+              <textarea
+                required
+                rows={3}
+                value={ticketDetails}
+                onChange={(e) => setTicketDetails(e.target.value)}
+                placeholder="Describe your request or issue..."
+                className="w-full rounded-xl border border-[var(--cera-border)] bg-[var(--cera-input-bg)] px-3.5 py-2 text-xs text-[var(--cera-text)] outline-none"
+              />
+              <OrangeButton type="submit" className="w-full">
+                Submit Request
+              </OrangeButton>
+            </form>
+          </div>
         </ModalSheet>
       </div>
     );

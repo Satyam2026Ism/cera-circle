@@ -8,6 +8,9 @@ import {
   ceraGrowthGoals,
   ceraMemoryItems,
   ceraIndexDisputes,
+  personalSkills,
+  userControls,
+  workTasks,
 } from "@/db";
 import { getAuthenticatedContext } from "@/lib/session";
 import { newId } from "@/lib/utils";
@@ -77,6 +80,9 @@ const ActionSchema = z.discriminatedUnion("action", [
     action: z.literal("submit_index_dispute"),
     dimension: z.string().min(1),
     reason: z.string().min(5).max(500),
+  }),
+  z.object({
+    action: z.literal("analyze_and_suggest"),
   }),
 ]);
 
@@ -245,6 +251,79 @@ export async function POST(req: NextRequest) {
         status: "open",
       });
       return NextResponse.json({ ok: true, id });
+    }
+    case "analyze_and_suggest": {
+      const [controls] = await db
+        .select()
+        .from(userControls)
+        .where(eq(userControls.userId, uid))
+        .limit(1);
+
+      if (controls?.ceraLearningPaused) {
+        return NextResponse.json(
+          { error: "CERA learning is paused. Resume learning first to generate suggestions." },
+          { status: 400 }
+        );
+      }
+
+      const [skills, tasks] = await Promise.all([
+        db.select().from(personalSkills).where(eq(personalSkills.userId, uid)).limit(8),
+        db
+          .select()
+          .from(workTasks)
+          .where(
+            ctx.activeContextType === "business" && ctx.activeBusinessId
+              ? and(
+                  eq(workTasks.contextType, "business"),
+                  eq(workTasks.businessId, ctx.activeBusinessId)
+                )
+              : and(eq(workTasks.contextType, "personal"), eq(workTasks.ownerUserId, uid))
+          )
+          .limit(6),
+      ]);
+
+      const skillList = skills.map((s) => s.name).join(", ");
+      const taskMethods = Array.from(new Set(tasks.map((t) => t.executionMethod))).join(", ");
+      const suggestions = [
+        {
+          category: "capability" as const,
+          title: skillList
+            ? `Core Strengths: ${skills.slice(0, 2).map((s) => s.name).join(" & ")}`
+            : `${ctx.profile.industry || "Business"} Execution Focus`,
+          description: skillList
+            ? `Observed from your profile skills (${skillList}) in ${ctx.profile.location || "India"}.`
+            : `Based on your ${ctx.profile.industry} workspace profile (${ctx.profile.designation || "Member"}).`,
+          tags: [ctx.profile.industry || "Execution", ctx.profile.location || "India"].filter(Boolean),
+          sourceModule: "Me",
+        },
+        {
+          category: "working_style" as const,
+          title: tasks.length > 0 ? "Active Execution Pattern" : "Goal-Oriented Planning",
+          description:
+            tasks.length > 0
+              ? `Observed ${tasks.length} tracked task(s) using modes: ${taskMethods || "do_myself"}.`
+              : "Prefers structured task breakdown with explicit owner and expected outcomes.",
+          tags: ["Accountable", ctx.activeContextType === "business" ? "Team" : "Focused"],
+          sourceModule: "Work",
+        },
+      ];
+
+      for (const s of suggestions) {
+        await db.insert(ceraProfileItems).values({
+          id: newId("cp"),
+          userId: uid,
+          contextType: ctx.activeContextType,
+          businessId: ctx.activeBusinessId,
+          category: s.category,
+          title: s.title,
+          description: s.description,
+          tags: s.tags,
+          sourceModule: s.sourceModule,
+          status: "inferred",
+        });
+      }
+
+      return NextResponse.json({ ok: true, count: suggestions.length });
     }
   }
 }

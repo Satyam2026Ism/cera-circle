@@ -9,6 +9,8 @@ import { sendTransactionalEmail } from "@/lib/email";
 const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
 const hasResendKey = Boolean(process.env.RESEND_API_KEY?.trim());
+const enforceEmailVerification =
+  process.env.REQUIRE_EMAIL_VERIFICATION === "true" && hasResendKey;
 const vercelProdUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
   ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
   : undefined;
@@ -34,7 +36,7 @@ export const auth = betterAuth({
   }),
   emailAndPassword: {
     enabled: true,
-    requireEmailVerification: hasResendKey,
+    requireEmailVerification: enforceEmailVerification,
   },
   ...(hasResendKey
     ? {

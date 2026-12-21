@@ -2,7 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import {
+  account,
+  businessMemberships,
+  ceraDimensions,
+  ceraDrafts,
+  ceraIndexDisputes,
   db,
+  exploreInterests,
+  exploreListings,
+  notifications,
+  twoFactor,
+  user as userTable,
   userControls,
   connectedAccounts,
   creditAccounts,
@@ -19,6 +29,7 @@ import {
   ceraMemoryItems,
   ceraGrowthGoals,
   storageFiles,
+  workTasks,
 } from "@/db";
 import { getAuthenticatedContext } from "@/lib/session";
 import { newId } from "@/lib/utils";
@@ -71,6 +82,10 @@ const PostControlActionSchema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("export_data"),
+  }),
+  z.object({
+    action: z.literal("delete_my_account"),
+    confirmText: z.literal("DELETE"),
   }),
 ]);
 
@@ -290,6 +305,74 @@ export async function POST(req: NextRequest) {
         storageMetadata: files,
         controls,
       });
+    }
+
+    case "delete_my_account": {
+      const uid = ctx.user.id;
+
+      await Promise.all([
+        db.delete(userProfiles).where(eq(userProfiles.userId, uid)),
+        db.delete(personalSkills).where(eq(personalSkills.userId, uid)),
+        db.delete(personalExperiences).where(eq(personalExperiences.userId, uid)),
+        db.delete(personalPortfolioItems).where(eq(personalPortfolioItems.userId, uid)),
+        db.delete(personalCredentials).where(eq(personalCredentials.userId, uid)),
+        db
+          .delete(ceraProfileItems)
+          .where(and(eq(ceraProfileItems.userId, uid), eq(ceraProfileItems.contextType, "personal"))),
+        db
+          .delete(ceraMemoryItems)
+          .where(and(eq(ceraMemoryItems.userId, uid), eq(ceraMemoryItems.contextType, "personal"))),
+        db.delete(ceraGrowthGoals).where(eq(ceraGrowthGoals.userId, uid)),
+        db.delete(ceraDimensions).where(eq(ceraDimensions.userId, uid)),
+        db
+          .delete(ceraIndexDisputes)
+          .where(and(eq(ceraIndexDisputes.userId, uid), eq(ceraIndexDisputes.contextType, "personal"))),
+        db
+          .delete(storageFiles)
+          .where(and(eq(storageFiles.ownerUserId, uid), eq(storageFiles.contextType, "personal"))),
+        db
+          .delete(workTasks)
+          .where(and(eq(workTasks.ownerUserId, uid), eq(workTasks.contextType, "personal"))),
+        db
+          .delete(ceraDrafts)
+          .where(and(eq(ceraDrafts.ownerUserId, uid), eq(ceraDrafts.contextType, "personal"))),
+        db
+          .delete(exploreListings)
+          .where(and(eq(exploreListings.ownerUserId, uid), eq(exploreListings.contextType, "personal"))),
+        db
+          .delete(exploreInterests)
+          .where(and(eq(exploreInterests.userId, uid), eq(exploreInterests.contextType, "personal"))),
+        db
+          .delete(notifications)
+          .where(and(eq(notifications.userId, uid), eq(notifications.contextType, "personal"))),
+        db.delete(connectedAccounts).where(eq(connectedAccounts.userId, uid)),
+        db.delete(supportTickets).where(eq(supportTickets.userId, uid)),
+        db.delete(userControls).where(eq(userControls.userId, uid)),
+        db
+          .update(businessMemberships)
+          .set({ status: "revoked", userId: null })
+          .where(and(eq(businessMemberships.userId, uid), ne(businessMemberships.role, "owner"))),
+      ]);
+
+      await Promise.all([
+        db.delete(sessionTable).where(eq(sessionTable.userId, uid)),
+        db.delete(account).where(eq(account.userId, uid)),
+        db.delete(twoFactor).where(eq(twoFactor.userId, uid)),
+      ]);
+
+      await db
+        .update(userTable)
+        .set({
+          name: "Deleted User",
+          email: `deleted-${uid}@deleted.cera.local`,
+          emailVerified: false,
+          image: null,
+          twoFactorEnabled: false,
+          updatedAt: new Date(),
+        })
+        .where(eq(userTable.id, uid));
+
+      return NextResponse.json({ deleted: true });
     }
   }
 }

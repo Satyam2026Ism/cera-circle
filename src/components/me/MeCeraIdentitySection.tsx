@@ -141,19 +141,43 @@ export function MeCeraIdentitySection({
           subtitle="Private, editable understanding of how you work — never published publicly."
           onBack={() => onNavigate("landing")}
           rightSlot={
-            <OrangeButton
-              onClick={() => {
-                setKmId(undefined);
-                setKmCat("capability");
-                setKmTitle("");
-                setKmDesc("");
-                setKmTags("");
-                setKmModal(true);
-              }}
-              className="px-3.5 py-1.5 text-xs"
-            >
-              <Plus className="w-3.5 h-3.5" /> Add Detail
-            </OrangeButton>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={learningPaused}
+                onClick={async () => {
+                  const res = await fetch("/api/v1/me/cera-identity", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action: "analyze_and_suggest" }),
+                  });
+                  const body = await res.json().catch(() => ({}));
+                  if (!res.ok) {
+                    onToast(body.error || "Could not infer insights");
+                    return;
+                  }
+                  await onRefresh();
+                  onToast("CERA proposed new insights — confirm or reject below");
+                }}
+                className="rounded-full border border-[#FF6B00]/50 bg-[#FF6B00]/12 px-3 py-1.5 text-xs font-semibold text-[var(--cera-orange-text)] hover:bg-[#FF6B00]/20 disabled:opacity-40 cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5 inline mr-1" />
+                Suggest Insights
+              </button>
+              <OrangeButton
+                onClick={() => {
+                  setKmId(undefined);
+                  setKmCat("capability");
+                  setKmTitle("");
+                  setKmDesc("");
+                  setKmTags("");
+                  setKmModal(true);
+                }}
+                className="px-3.5 py-1.5 text-xs"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add Detail
+              </OrangeButton>
+            </div>
           }
         />
 

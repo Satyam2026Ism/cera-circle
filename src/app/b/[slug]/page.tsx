@@ -3,13 +3,14 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { and, desc, eq, or } from "drizzle-orm";
-import { Building2, CheckCircle2, Globe, MapPin, ShieldCheck } from "lucide-react";
+import { Building2, CheckCircle2, Compass, Globe, MapPin, ShieldCheck } from "lucide-react";
 import {
   businessCredentials,
   businesses,
   businessMemberships,
   businessPortfolioItems,
   db,
+  exploreListings,
 } from "@/db";
 import { auth } from "@/lib/auth";
 import { CeraWordmark } from "@/components/brand/CeraIcons";
@@ -36,7 +37,7 @@ export default async function PublicBusinessProfilePage({
   });
   const viewerId = sessionData?.user?.id || null;
 
-  const [portfolio, credentials, activeMembers] = await Promise.all([
+  const [portfolio, credentials, activeMembers, publicListings] = await Promise.all([
     db
       .select()
       .from(businessPortfolioItems)
@@ -55,6 +56,16 @@ export default async function PublicBusinessProfilePage({
           eq(businessMemberships.status, "active")
         )
       ),
+    db
+      .select()
+      .from(exploreListings)
+      .where(
+        and(
+          eq(exploreListings.businessId, biz.id),
+          eq(exploreListings.visibility, "public")
+        )
+      )
+      .orderBy(desc(exploreListings.createdAt)),
   ]);
 
   const verifiedCreds = credentials.filter((c) => c.status === "verified");
@@ -203,6 +214,31 @@ export default async function PublicBusinessProfilePage({
                     >
                       {c.title}
                     </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {publicListings.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-bold flex items-center gap-1.5">
+                  <Compass className="w-3.5 h-3.5 text-[var(--cera-orange-text)]" />
+                  Explore Offerings ({publicListings.length})
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {publicListings.map((item) => (
+                    <div
+                      key={item.id}
+                      className="rounded-xl border border-[var(--cera-border)] bg-[var(--cera-nested-bg)] p-3"
+                    >
+                      <span className="inline-block rounded-full bg-[#FF6B00]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--cera-orange-text)]">
+                        {item.category}
+                      </span>
+                      <p className="text-xs font-bold mt-1.5">{item.title}</p>
+                      <p className="text-[11px] text-[var(--cera-text-muted)] mt-0.5 line-clamp-2">
+                        {item.summary}
+                      </p>
+                    </div>
                   ))}
                 </div>
               </div>

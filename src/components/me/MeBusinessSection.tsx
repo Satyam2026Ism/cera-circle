@@ -6,6 +6,7 @@ import {
   Building2,
   Check,
   ChevronRight,
+  Compass,
   Edit3,
   Eye,
   FileBadge2,
@@ -1833,6 +1834,41 @@ export function MeBusinessSection({
             </GlowCard>
           );
         })}
+
+        <Link href="/explore" className="block">
+          <GlowCard className="p-4 space-y-2 hover:border-[#FF6B00]/50">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-[#FF6B00]/12 border border-[#FF6B00]/30 flex items-center justify-center text-[var(--cera-orange-text)]">
+                  <Compass className="w-4 h-4" />
+                </div>
+                <div>
+                  <p className="text-xs font-bold">Linked Explore Offerings</p>
+                  <p className="text-[11px] text-[var(--cera-text-muted)]">
+                    {isActiveBiz
+                      ? `${data.workspace.listings.length} offering${
+                          data.workspace.listings.length === 1 ? "" : "s"
+                        } in this business workspace • Open Explore`
+                      : "Activate this business to manage linked Explore offerings"}
+                  </p>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-[var(--cera-text-muted)]" />
+            </div>
+            {isActiveBiz && data.workspace.listings.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {data.workspace.listings.slice(0, 3).map((listing) => (
+                  <span
+                    key={listing.id}
+                    className="rounded-full border border-[var(--cera-border)] bg-[var(--cera-nested-bg)] px-2.5 py-0.5 text-[10px] font-medium"
+                  >
+                    {listing.title}
+                  </span>
+                ))}
+              </div>
+            )}
+          </GlowCard>
+        </Link>
       </div>
 
       {activeBiz.website && (
