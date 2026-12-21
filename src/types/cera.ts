@@ -376,24 +376,60 @@ export interface CeraDraftRecord {
   updatedAt: string;
 }
 
+export interface ExploreMediaAsset {
+  id: string;
+  name: string;
+  storageKey: string;
+  bucketType: "public" | "private";
+  publicUrl?: string | null;
+  mimeType: string;
+  kind?: "image" | "video" | "document";
+}
+
+export interface ExploreListingSpecs {
+  subCategory?: string;
+  tags?: string[];
+  portfolioLinks?: string[];
+  credentials?: string[];
+  media?: ExploreMediaAsset[];
+  teaserSummary?: string;
+  detailedDescription?: string;
+  desiredDealModel?: string;
+  contactPreference?: string;
+  categoryFields?: Record<string, string>;
+}
+
 export interface ExploreListingRecord {
   id: string;
+  contextType: "personal" | "business";
+  ownerUserId: string;
+  businessId: string | null;
   ecosystemId: string;
+  contributionType: string;
   title: string;
   category: string;
   summary: string;
   commercialModel: string;
   pricingLabel: string;
   serviceArea: string;
+  availability: string;
   visibility: string;
   status: string;
   completenessPercent: number;
+  specsJson: ExploreListingSpecs;
+  reviewNote: string;
+  submittedAt: string | null;
+  reviewedAt: string | null;
   createdAt: string;
+  updatedAt: string;
 }
 
 export interface ExploreInterestRecord {
   id: string;
+  contextType: "personal" | "business";
+  businessId: string | null;
   itemType: string;
+  itemRefId: string;
   ecosystemId: string;
   category: string;
   location: string;
@@ -401,6 +437,7 @@ export interface ExploreInterestRecord {
   timeline: string;
   summary: string;
   status: string;
+  metadataJson: Record<string, unknown>;
   createdAt: string;
 }
 

@@ -1,44 +1,18 @@
 "use client";
 
-import React, { useState } from "react";
-import Link from "next/link";
+import React, { useMemo, useState } from "react";
+import { Search } from "lucide-react";
+import { StatusBadge, ToastBanner } from "@/components/ui/Primitives";
+import { ExploreDiscoverSection } from "@/components/explore/ExploreDiscoverSection";
+import { ExploreContributeSection } from "@/components/explore/ExploreContributeSection";
+import { ExploreListingsSection } from "@/components/explore/ExploreListingsSection";
+import { ExploreInterestsSection } from "@/components/explore/ExploreInterestsSection";
 import {
-  Briefcase,
-  Building2,
-  Compass,
-  Lightbulb,
-  MapPin,
-  Package,
-  Search,
-  Sparkles,
-  Ticket,
-  Users,
-  Wrench,
-  BookOpen,
-} from "lucide-react";
-import {
-  GlowCard,
-  ModalSheet,
-  OrangeButton,
-  OutlineButton,
-  ProgressBar,
-  StatusBadge,
-  ToastBanner,
-} from "@/components/ui/Primitives";
-import { MePayload } from "@/types/cera";
-import { EXPLORE_ECOSYSTEMS } from "@/lib/constants";
-
-const ECO_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
-  EX01: Users,
-  EX02: Building2,
-  EX03: MapPin,
-  EX04: Package,
-  EX05: Wrench,
-  EX06: BookOpen,
-  EX07: Ticket,
-  EX08: Briefcase,
-  EX09: Lightbulb,
-};
+  ListingPreviewModal,
+  type PreviewTarget,
+} from "@/components/explore/ListingPreviewModal";
+import type { ExploreDemoItem } from "@/lib/explore-catalog";
+import type { ExploreListingRecord, MePayload } from "@/types/cera";
 
 export function ExploreTab({
   data,
@@ -51,82 +25,97 @@ export function ExploreTab({
     "discover" | "contribute" | "listings" | "interests"
   >("discover");
   const [selectedEcoId, setSelectedEcoId] = useState<string | null>(null);
-  const [demoMode, setDemoMode] = useState(true);
+  const [demoHubOpen, setDemoHubOpen] = useState(false);
+  const [marketingSpacesMode, setMarketingSpacesMode] = useState(false);
   const [search, setSearch] = useState("");
-  const [demoActionItem, setDemoActionItem] = useState<{
-    title: string;
-    ctaLabel: string;
-    provider: string;
+  const [presetContributeEco, setPresetContributeEco] = useState<string | null>(
+    null
+  );
+  const [editingListing, setEditingListing] =
+    useState<ExploreListingRecord | null>(null);
+  const [previewTarget, setPreviewTarget] = useState<PreviewTarget | null>(
+    null
+  );
+  const [interestPrefill, setInterestPrefill] = useState<{
+    category: string;
+    location: string;
+    summary: string;
+    ecosystemId: string;
   } | null>(null);
-
-  // Contribute Form State
-  const [contribEco, setContribEco] = useState("EX01");
-  const [contribTitle, setContribTitle] = useState("");
-  const [contribCategory, setContribCategory] = useState("Services");
-  const [contribSummary, setContribSummary] = useState("");
-  const [contribPrice, setContribPrice] = useState("On Request");
-  const [contribArea, setContribArea] = useState("India");
-  const [contribVis, setContribVis] = useState<
-    "public" | "teaser" | "confidential" | "private"
-  >("public");
-
-  // Interests / Future Requirement Form
-  const [intCat, setIntCat] = useState("Spaces & Experiences");
-  const [intLoc, setIntLoc] = useState("");
-  const [intBudget, setIntBudget] = useState("");
-  const [intTimeline, setIntTimeline] = useState("");
-  const [intSummary, setIntSummary] = useState("");
-
   const [toast, setToast] = useState<string | null>(null);
 
-  const selectedEco = EXPLORE_ECOSYSTEMS.find((e) => e.id === selectedEcoId);
+  const savedItemRefs = useMemo(() => {
+    const refs = new Set<string>();
+    for (const item of data.workspace.interests) {
+      if (item.itemType === "saved" && item.itemRefId) {
+        refs.add(item.itemRefId);
+      }
+    }
+    return refs;
+  }, [data.workspace.interests]);
 
-  async function submitListingDraft(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleToggleSaveDemo(item: ExploreDemoItem) {
     const res = await fetch("/api/v1/workspace", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        action: "create_listing_draft",
-        ecosystemId: contribEco,
-        title: contribTitle,
-        category: contribCategory,
-        summary: contribSummary,
-        pricingLabel: contribPrice,
-        serviceArea: contribArea,
-        visibility: contribVis,
+        action: "toggle_saved_interest",
+        itemRefId: item.id,
+        ecosystemId: item.ecosystemId,
+        category: item.subCategory || item.ecosystemId,
+        location: item.location,
+        summary: item.title,
+        metadataJson: {
+          subtitle: item.subtitle,
+          provider: item.provider,
+          priceLabel: item.priceLabel,
+        },
       }),
     });
     if (res.ok) {
-      setContribTitle("");
-      setContribSummary("");
-      setSubTab("listings");
+      const json = (await res.json()) as { saved?: boolean };
       await onRefresh();
-      setToast("Listing submitted to My Listings (Phase 1 Under Review)");
+      setToast(
+        json.saved
+          ? `Saved "${item.title}" to Interests`
+          : `Removed "${item.title}" from Saved Items`
+      );
     }
   }
 
-  async function submitRequirement(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleCreateWorkTaskFromDemo(item: ExploreDemoItem) {
     const res = await fetch("/api/v1/workspace", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        action: "create_interest",
-        itemType: "requirement",
-        ecosystemId: "EX08",
-        category: intCat,
-        location: intLoc,
-        budgetRange: intBudget,
-        timeline: intTimeline,
-        summary: intSummary,
+        action: "create_task",
+        title: `Source: ${item.title}`,
+        expectedResult: `Shortlist ${item.title} (${item.subtitle}) • ${item.priceLabel}`,
+        deadline: "Upcoming",
+        executionMethod: "source_externally",
+        projectName: "Explore Sourcing",
       }),
     });
     if (res.ok) {
-      setIntSummary("");
-      setIntLoc("");
       await onRefresh();
-      setToast("Future requirement saved (no live commitment in Phase 1)");
+      setToast("Created sourcing task inside Work tab");
+    }
+  }
+
+  async function handleSubmitDraftFromPreview(lst: ExploreListingRecord) {
+    const res = await fetch("/api/v1/workspace", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "update_listing",
+        id: lst.id,
+        submitForReview: true,
+      }),
+    });
+    if (res.ok) {
+      await onRefresh();
+      setSubTab("listings");
+      setToast("Submitted listing for Phase 1 review");
     }
   }
 
@@ -136,23 +125,21 @@ export function ExploreTab({
         <div>
           <h1 className="text-xl font-bold">Explore</h1>
           <p className="text-xs text-[var(--cera-text-muted)]">
-            Discover, connect and create value across 9 CERA ecosystems.
+            Discover, connect and create value across the CERA ecosystem.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setDemoMode(!demoMode)}
-          className="cursor-pointer"
-        >
-          <StatusBadge
-            label={demoMode ? "Demo Mode • Sample Data" : "Live Drafts"}
-            tone={demoMode ? "amber" : "green"}
-          />
-        </button>
+        <StatusBadge
+          label={
+            subTab === "discover"
+              ? "Demo Mode • Sample Data"
+              : "Phase 1 • Prepare"
+          }
+          tone={subTab === "discover" ? "amber" : "orange"}
+        />
       </div>
 
-      {/* Contextual Search */}
-      <div className="flex items-center gap-2 rounded-full border border-[var(--cera-border)] bg-[var(--cera-surface)] px-4 py-2">
+      {/* Contextual Search (Screens 01, 03-12) */}
+      <div className="flex items-center gap-2 rounded-full border border-[var(--cera-border)] bg-[var(--cera-surface)] px-4 py-2 focus-within:border-[#FF6B00]/60">
         <Search className="w-4 h-4 text-[var(--cera-text-muted)]" />
         <input
           value={search}
@@ -162,7 +149,7 @@ export function ExploreTab({
         />
       </div>
 
-      {/* 4 Internal Sections (CC-L03 §03): Discover | Contribute | My Listings | Interests */}
+      {/* 4 Internal Sections: Discover | Contribute | My Listings | Interests */}
       <div className="grid grid-cols-4 rounded-full bg-[var(--cera-surface)] p-1 border border-[var(--cera-border)]">
         {(
           [
@@ -177,12 +164,19 @@ export function ExploreTab({
             type="button"
             onClick={() => {
               setSubTab(tab.id);
-              setSelectedEcoId(null);
+              if (tab.id !== "contribute") {
+                setEditingListing(null);
+                setPresetContributeEco(null);
+              }
+              if (tab.id !== "discover") {
+                setSelectedEcoId(null);
+                setDemoHubOpen(false);
+              }
             }}
             className={`rounded-full py-1.5 text-[11px] font-semibold cursor-pointer transition-all ${
               subTab === tab.id
-                ? "bg-[#FF6B00] text-white"
-                : "text-[var(--cera-text-muted)]"
+                ? "bg-[#FF6B00] text-white shadow-[0_0_12px_rgba(255,107,0,0.45)]"
+                : "text-[var(--cera-text-muted)] hover:text-[var(--cera-text)]"
             }`}
           >
             {tab.label}
@@ -190,431 +184,119 @@ export function ExploreTab({
         ))}
       </div>
 
-      {subTab === "discover" && !selectedEco && (
-        <>
-          <GlowCard glow className="p-4 flex items-center justify-between gap-3">
-            <div>
-              <p className="text-sm font-bold">Experience Explore Demo</p>
-              <p className="text-xs text-[var(--cera-text-muted)]">
-                Sample interactive marketplace across all 9 ecosystems — no live
-                transactions.
-              </p>
-            </div>
-            <OrangeButton
-              onClick={() => setSelectedEcoId("EX01")}
-              className="px-3.5 py-1.5 text-xs shrink-0"
-            >
-              Enter Demo
-            </OrangeButton>
-          </GlowCard>
-
-          {/* 9 Ecosystem Tiles (EX01–EX09) */}
-          <div className="grid grid-cols-3 gap-2.5">
-            {EXPLORE_ECOSYSTEMS.filter((eco) =>
-              search.trim()
-                ? eco.name.toLowerCase().includes(search.toLowerCase()) ||
-                  eco.scope.toLowerCase().includes(search.toLowerCase())
-                : true
-            ).map((eco) => {
-              const Icon = ECO_ICONS[eco.id] || Compass;
-              return (
-                <GlowCard
-                  key={eco.id}
-                  onClick={() => setSelectedEcoId(eco.id)}
-                  className="p-3.5 text-center flex flex-col items-center justify-center gap-2 hover:border-[#FF6B00]/60 min-h-[104px]"
-                >
-                  <div className="w-9 h-9 rounded-xl bg-[#FF6B00]/12 border border-[#FF6B00]/30 flex items-center justify-center text-[var(--cera-orange-text)]">
-                    <Icon className="w-4 h-4" />
-                  </div>
-                  <p className="text-[11px] font-bold leading-tight">
-                    {eco.name}
-                  </p>
-                </GlowCard>
-              );
-            })}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <OrangeButton
-              onClick={() => setSubTab("contribute")}
-              className="w-full py-2.5 text-xs"
-            >
-              <Sparkles className="w-3.5 h-3.5" /> Contribute to Explore
-            </OrangeButton>
-            <OutlineButton
-              onClick={() => setSubTab("interests")}
-              className="w-full py-2.5 text-xs"
-            >
-              Register Your Interest →
-            </OutlineButton>
-          </div>
-        </>
-      )}
-
-      {subTab === "discover" && selectedEco && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <p className="text-[11px] font-bold text-[var(--cera-orange-text)]">
-                {selectedEco.id} • {selectedEco.demoScenario}
-              </p>
-              <h2 className="text-lg font-bold">{selectedEco.name}</h2>
-            </div>
-            <OutlineButton
-              onClick={() => setSelectedEcoId(null)}
-              className="text-xs px-3 py-1.5"
-            >
-              All 9 Ecosystems
-            </OutlineButton>
-          </div>
-
-          {selectedEco.id === "EX05" && (
-            <GlowCard glow className="p-4 space-y-2.5">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div>
-                  <p className="text-xs font-bold">
-                    Connected & Executable Workspace Tools
-                  </p>
-                  <p className="text-[11px] text-[var(--cera-text-muted)]">
-                    Distinguishes live connected CERA connectors from external SaaS listings.
-                  </p>
-                </div>
-                <Link
-                  href="/me?section=integrations"
-                  className="text-xs font-bold text-[var(--cera-orange-text)] hover:underline"
-                >
-                  Manage in Me →
-                </Link>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {data.integrations.catalog.map((cat) => {
-                  const conn = data.integrations.connections.find(
-                    (c) => c.providerKey === cat.providerKey
-                  );
-                  const executable =
-                    conn?.status === "connected" ||
-                    cat.authMode === "local_export";
-                  return (
-                    <div
-                      key={cat.providerKey}
-                      className="rounded-xl border border-[var(--cera-border)] bg-[var(--cera-nested-bg)] p-2.5 flex items-center justify-between gap-2"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold truncate">{cat.name}</p>
-                        <p className="text-[10px] text-[var(--cera-text-muted)] truncate">
-                          {conn?.status === "connected" && conn.accountLabel
-                            ? conn.accountLabel
-                            : cat.categoryLabel}
-                        </p>
-                      </div>
-                      <Link
-                        href={
-                          executable
-                            ? "/work"
-                            : "/me?section=integrations"
-                        }
-                      >
-                        <StatusBadge
-                          label={
-                            executable
-                              ? "Connected & Executable"
-                              : "View External"
-                          }
-                          tone={executable ? "green" : "neutral"}
-                        />
-                      </Link>
-                    </div>
-                  );
-                })}
-              </div>
-            </GlowCard>
-          )}
-
-          <div className="space-y-2.5">
-            {selectedEco.items.map((item) => (
-              <GlowCard key={item.id} className="p-4 space-y-2.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <p className="text-sm font-bold">{item.title}</p>
-                      {item.badge && (
-                        <StatusBadge label={item.badge} tone="orange" />
-                      )}
-                    </div>
-                    <p className="text-xs text-[var(--cera-text-muted)] mt-0.5">
-                      {item.subtitle}
-                    </p>
-                    <p className="text-[11px] text-[var(--cera-text-subtle)] mt-0.5">
-                      {item.location} • {item.priceLabel}
-                      {item.rating ? ` • ★ ${item.rating}` : ""}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex flex-wrap gap-1">
-                    {item.tags.map((t) => (
-                      <span
-                        key={t}
-                        className="rounded-full border border-[var(--cera-border)] bg-[var(--cera-nested-bg)] px-2.5 py-0.5 text-[10px]"
-                      >
-                        {t}
-                      </span>
-                    ))}
-                  </div>
-                  <OrangeButton
-                    onClick={() =>
-                      setDemoActionItem({
-                        title: item.title,
-                        ctaLabel: item.ctaLabel,
-                        provider: item.provider,
-                      })
-                    }
-                    className="px-3.5 py-1.5 text-xs shrink-0"
-                  >
-                    {item.ctaLabel} →
-                  </OrangeButton>
-                </div>
-              </GlowCard>
-            ))}
-          </div>
-        </div>
+      {subTab === "discover" && (
+        <ExploreDiscoverSection
+          data={data}
+          search={search}
+          selectedEcoId={selectedEcoId}
+          demoHubOpen={demoHubOpen}
+          marketingSpacesMode={marketingSpacesMode}
+          savedItemRefs={savedItemRefs}
+          onSelectEco={setSelectedEcoId}
+          onSetDemoHubOpen={setDemoHubOpen}
+          onSetMarketingSpacesMode={setMarketingSpacesMode}
+          onGoToContribute={(ecoId) => {
+            setEditingListing(null);
+            setPresetContributeEco(ecoId || null);
+            setSubTab("contribute");
+          }}
+          onGoToInterests={(prefill) => {
+            if (prefill) setInterestPrefill(prefill);
+            setSubTab("interests");
+          }}
+          onToggleSaveDemo={handleToggleSaveDemo}
+          onOpenPreview={setPreviewTarget}
+          onCreateWorkTaskFromDemo={handleCreateWorkTaskFromDemo}
+          onRegisterRequirementFromDemo={(item) => {
+            setInterestPrefill({
+              ecosystemId: item.ecosystemId,
+              category: item.subCategory || item.ecosystemId,
+              location: item.location,
+              summary: `Looking for ${item.title} (${item.subtitle}) around ${item.priceLabel}`,
+            });
+            setSubTab("interests");
+          }}
+          onToast={setToast}
+        />
       )}
 
       {subTab === "contribute" && (
-        <form onSubmit={submitListingDraft} className="space-y-3">
-          <GlowCard glow className="p-4 space-y-3">
-            <div>
-              <p className="text-sm font-bold">Contribute to Explore</p>
-              <p className="text-xs text-[var(--cera-text-muted)]">
-                Reuses your active{" "}
-                <strong className="text-[var(--cera-orange-text)]">
-                  {data.activeContext.type === "business"
-                    ? "Business Identity"
-                    : "Personal Identity"}
-                </strong>{" "}
-                from Me. Phase 1 private registration & preview.
-              </p>
-            </div>
-
-            <select
-              value={contribEco}
-              onChange={(e) => setContribEco(e.target.value)}
-              className="w-full rounded-xl border border-[var(--cera-border)] bg-[var(--cera-input-bg)] px-3.5 py-2.5 text-xs text-[var(--cera-text)] outline-none"
-            >
-              {EXPLORE_ECOSYSTEMS.map((eco) => (
-                <option key={eco.id} value={eco.id}>
-                  {eco.id} — {eco.name}
-                </option>
-              ))}
-            </select>
-
-            <input
-              required
-              value={contribTitle}
-              onChange={(e) => setContribTitle(e.target.value)}
-              placeholder="Offering / Idea Title"
-              className="w-full rounded-xl border border-[var(--cera-border)] bg-[var(--cera-input-bg)] px-3.5 py-2.5 text-sm text-[var(--cera-text)] outline-none"
-            />
-
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                value={contribCategory}
-                onChange={(e) => setContribCategory(e.target.value)}
-                placeholder="Category"
-                className="rounded-xl border border-[var(--cera-border)] bg-[var(--cera-input-bg)] px-3 py-2 text-xs text-[var(--cera-text)] outline-none"
-              />
-              <input
-                value={contribPrice}
-                onChange={(e) => setContribPrice(e.target.value)}
-                placeholder="Indicative Pricing"
-                className="rounded-xl border border-[var(--cera-border)] bg-[var(--cera-input-bg)] px-3 py-2 text-xs text-[var(--cera-text)] outline-none"
-              />
-            </div>
-
-            <input
-              value={contribArea}
-              onChange={(e) => setContribArea(e.target.value)}
-              placeholder="Service Area / Location"
-              className="w-full rounded-xl border border-[var(--cera-border)] bg-[var(--cera-input-bg)] px-3 py-2 text-xs text-[var(--cera-text)] outline-none"
-            />
-
-            <textarea
-              rows={3}
-              value={contribSummary}
-              onChange={(e) => setContribSummary(e.target.value)}
-              placeholder="Describe capabilities, specifications, or idea teaser..."
-              className="w-full rounded-xl border border-[var(--cera-border)] bg-[var(--cera-input-bg)] px-3.5 py-2 text-xs text-[var(--cera-text)] outline-none"
-            />
-
-            {contribEco === "EX09" && (
-              <div className="space-y-1">
-                <p className="text-[11px] font-semibold text-[var(--cera-text-muted)]">
-                  Idea Disclosure Visibility
-                </p>
-                <div className="grid grid-cols-4 gap-1.5">
-                  {(["public", "teaser", "confidential", "private"] as const).map(
-                    (v) => (
-                      <button
-                        key={v}
-                        type="button"
-                        onClick={() => setContribVis(v)}
-                        className={`rounded-lg py-1.5 text-[11px] capitalize border cursor-pointer ${
-                          contribVis === v
-                            ? "bg-[#FF6B00] border-[#FF8C24] text-white"
-                            : "bg-[var(--cera-nested-bg)] border-[var(--cera-border)] text-[var(--cera-text-muted)]"
-                        }`}
-                      >
-                        {v}
-                      </button>
-                    )
-                  )}
-                </div>
-              </div>
-            )}
-
-            <OrangeButton type="submit" className="w-full">
-              Submit Offering for Review
-            </OrangeButton>
-          </GlowCard>
-        </form>
+        <ExploreContributeSection
+          key={editingListing?.id || presetContributeEco || "new"}
+          data={data}
+          presetEcoId={presetContributeEco}
+          editingListing={editingListing}
+          onClearEditing={() => {
+            setEditingListing(null);
+            setPresetContributeEco(null);
+            setSubTab("listings");
+          }}
+          onOpenPreview={setPreviewTarget}
+          onSaved={async () => {
+            await onRefresh();
+            setSubTab("listings");
+          }}
+          onToast={setToast}
+        />
       )}
 
       {subTab === "listings" && (
-        <div className="space-y-3">
-          {data.workspace.listings.length === 0 ? (
-            <GlowCard className="p-6 text-center space-y-2">
-              <p className="text-sm font-semibold">No listings yet</p>
-              <p className="text-xs text-[var(--cera-text-muted)]">
-                Contribute an offering or idea to track review & activation
-                progress.
-              </p>
-              <OrangeButton
-                onClick={() => setSubTab("contribute")}
-                className="text-xs"
-              >
-                + Add Listing
-              </OrangeButton>
-            </GlowCard>
-          ) : (
-            data.workspace.listings.map((l) => (
-              <GlowCard key={l.id} className="p-4 space-y-2.5">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <p className="text-sm font-bold">{l.title}</p>
-                    <p className="text-xs text-[var(--cera-text-muted)]">
-                      {l.ecosystemId} • {l.category} • {l.serviceArea}
-                    </p>
-                  </div>
-                  <StatusBadge label={l.status.replace(/_/g, " ")} tone="amber" />
-                </div>
-                <ProgressBar value={l.completenessPercent} label="Completeness" />
-              </GlowCard>
-            ))
-          )}
-        </div>
+        <ExploreListingsSection
+          data={data}
+          onAddListing={() => {
+            setEditingListing(null);
+            setPresetContributeEco(null);
+            setSubTab("contribute");
+          }}
+          onEditListing={(lst) => {
+            setEditingListing(lst);
+            setPresetContributeEco(null);
+            setSubTab("contribute");
+          }}
+          onOpenPreview={setPreviewTarget}
+          onRefresh={onRefresh}
+          onToast={setToast}
+        />
       )}
 
       {subTab === "interests" && (
-        <div className="space-y-4">
-          <form onSubmit={submitRequirement} className="space-y-3">
-            <GlowCard glow className="p-4 space-y-3">
-              <p className="text-sm font-bold">Capture Future Requirements</p>
-              <p className="text-xs text-[var(--cera-text-muted)]">
-                Consent-based requirement capture (not a live enquiry or
-                commercial commitment in Phase 1).
-              </p>
-              <select
-                value={intCat}
-                onChange={(e) => setIntCat(e.target.value)}
-                className="w-full rounded-xl border border-[var(--cera-border)] bg-[var(--cera-input-bg)] px-3.5 py-2 text-xs text-[var(--cera-text)] outline-none"
-              >
-                {EXPLORE_ECOSYSTEMS.map((eco) => (
-                  <option key={eco.id} value={eco.name}>
-                    {eco.name}
-                  </option>
-                ))}
-              </select>
-              <div className="grid grid-cols-3 gap-2">
-                <input
-                  value={intLoc}
-                  onChange={(e) => setIntLoc(e.target.value)}
-                  placeholder="City / Location"
-                  className="rounded-xl border border-[var(--cera-border)] bg-[var(--cera-input-bg)] px-3 py-2 text-xs text-[var(--cera-text)] outline-none"
-                />
-                <input
-                  value={intBudget}
-                  onChange={(e) => setIntBudget(e.target.value)}
-                  placeholder="Budget range"
-                  className="rounded-xl border border-[var(--cera-border)] bg-[var(--cera-input-bg)] px-3 py-2 text-xs text-[var(--cera-text)] outline-none"
-                />
-                <input
-                  value={intTimeline}
-                  onChange={(e) => setIntTimeline(e.target.value)}
-                  placeholder="Timeline"
-                  className="rounded-xl border border-[var(--cera-border)] bg-[var(--cera-input-bg)] px-3 py-2 text-xs text-[var(--cera-text)] outline-none"
-                />
-              </div>
-              <textarea
-                required
-                rows={2}
-                value={intSummary}
-                onChange={(e) => setIntSummary(e.target.value)}
-                placeholder="Describe upcoming space, service, or product requirement..."
-                className="w-full rounded-xl border border-[var(--cera-border)] bg-[var(--cera-input-bg)] px-3.5 py-2 text-xs text-[var(--cera-text)] outline-none"
-              />
-              <OrangeButton type="submit" className="w-full">
-                Submit Requirement
-              </OrangeButton>
-            </GlowCard>
-          </form>
-
-          {data.workspace.interests.length > 0 && (
-            <div className="space-y-2">
-              {data.workspace.interests.map((item) => (
-                <GlowCard key={item.id} className="p-3.5">
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs font-bold">{item.category}</p>
-                    <StatusBadge label={item.status} tone="green" />
-                  </div>
-                  <p className="text-xs text-[var(--cera-text-muted)] mt-1">
-                    {item.summary}
-                  </p>
-                </GlowCard>
-              ))}
-            </div>
-          )}
-        </div>
+        <ExploreInterestsSection
+          key={
+            interestPrefill
+              ? `${interestPrefill.ecosystemId}:${interestPrefill.summary}`
+              : "interests"
+          }
+          data={data}
+          prefill={interestPrefill}
+          onClearPrefill={() => setInterestPrefill(null)}
+          onRefresh={onRefresh}
+          onToast={setToast}
+        />
       )}
 
-      <ModalSheet
-        open={Boolean(demoActionItem)}
-        onClose={() => setDemoActionItem(null)}
-        title={demoActionItem?.title || "Demo Simulation"}
-        subtitle="Demo Mode — Sample Data Only (no live messages, bookings or payments)"
-      >
-        {demoActionItem && (
-          <div className="space-y-3 text-xs text-[var(--cera-text-muted)]">
-            <p>
-              Simulated action: <strong className="text-[var(--cera-orange-text)]">{demoActionItem.ctaLabel}</strong> with{" "}
-              <strong className="text-[var(--cera-text)]">{demoActionItem.provider}</strong>.
-            </p>
-            <p>
-              In Phase 2, this creates a tracked enquiry linked directly to your
-              Work task without exposing internal company budgets.
-            </p>
-            <OrangeButton
-              onClick={() => {
-                setDemoActionItem(null);
-                setToast(`Simulated "${demoActionItem.ctaLabel}" completed`);
-              }}
-              className="w-full"
-            >
-              Simulate Step
-            </OrangeButton>
-          </div>
-        )}
-      </ModalSheet>
+      <ListingPreviewModal
+        target={previewTarget}
+        onClose={() => setPreviewTarget(null)}
+        isSaved={
+          previewTarget?.demoItem
+            ? savedItemRefs.has(previewTarget.demoItem.id)
+            : false
+        }
+        onToggleSaveDemo={handleToggleSaveDemo}
+        onDemoAction={(item, actionLabel) => {
+          setSelectedEcoId(item.ecosystemId);
+          setSubTab("discover");
+          setToast(
+            `Tap "${actionLabel}" on ${item.title} in ${item.ecosystemId} to simulate`
+          );
+        }}
+        onEditListing={(lst) => {
+          if (lst.id === "preview_temp") return;
+          setEditingListing(lst);
+          setSubTab("contribute");
+        }}
+        onSubmitDraft={handleSubmitDraftFromPreview}
+      />
 
       <ToastBanner message={toast} onClear={() => setToast(null)} />
     </div>

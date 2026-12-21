@@ -441,3 +441,76 @@ export async function runWorkTaskAiPlan(params: {
     usage: extractUsage(interaction.usage),
   };
 }
+
+export async function runExploreListingAssist(params: {
+  ecosystemName: string;
+  contributionType: string;
+  title: string;
+  category: string;
+  serviceArea: string;
+  hint: string;
+  context: CeraPromptContext;
+}): Promise<{
+  summary: string;
+  pricingLabel: string;
+  commercialModel: string;
+  tags: string[];
+  usage: { inputTokens: number; outputTokens: number; totalTokens: number };
+}> {
+  const ai = getGeminiClient();
+
+  const prompt = [
+    `Polish an Explore marketplace listing for "${params.ecosystemName}" (${params.contributionType}).`,
+    params.title ? `Offering Title: ${params.title}` : "",
+    params.category ? `Category: ${params.category}` : "",
+    params.serviceArea ? `Service Area: ${params.serviceArea}` : "",
+    params.hint ? `Creator notes: ${params.hint}` : "",
+    "Return a crisp 2-sentence buyer-facing summary, a realistic indicative pricingLabel (e.g. 'From ₹45,000 / project' or '₹2,500 / day' or 'Custom Quote'), commercialModel, and 3-5 short capability tags.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const interaction = await ai.interactions.create({
+    model: CERA_DEFAULT_GEMINI_MODEL,
+    input: prompt,
+    system_instruction: buildCeraSystemPrompt(params.context),
+    store: false,
+    generation_config: {
+      temperature: 0.4,
+      max_output_tokens: 380,
+    },
+    response_format: {
+      type: "text",
+      mime_type: "application/json",
+      schema: {
+        type: "object",
+        properties: {
+          summary: { type: "string" },
+          pricingLabel: { type: "string" },
+          commercialModel: { type: "string" },
+          tags: { type: "array", items: { type: "string" } },
+        },
+        required: ["summary", "pricingLabel", "commercialModel", "tags"],
+      },
+    },
+  });
+
+  if (interaction.status === "failed") {
+    throw new Error("Could not generate listing suggestions.");
+  }
+
+  const parsed = parseJsonResponse<{
+    summary: string;
+    pricingLabel: string;
+    commercialModel: string;
+    tags: string[];
+  }>(interaction.output_text, "Empty listing suggestion returned from Gemini.");
+
+  return {
+    summary: parsed.summary || "",
+    pricingLabel: parsed.pricingLabel || "On Request",
+    commercialModel: parsed.commercialModel || "Project Based",
+    tags: (parsed.tags || []).slice(0, 5),
+    usage: extractUsage(interaction.usage),
+  };
+}

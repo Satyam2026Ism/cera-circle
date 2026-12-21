@@ -22,6 +22,20 @@ import { CeraWordmark } from "@/components/brand/CeraIcons";
 import { formatShortDate } from "@/lib/utils";
 
 interface AdminQueuePayload {
+  listings?: Array<{
+    id: string;
+    contextType: string;
+    ownerUserId: string;
+    businessId: string | null;
+    ecosystemId: string;
+    title: string;
+    category: string;
+    pricingLabel: string;
+    status: string;
+    completenessPercent: number;
+    reviewNote: string;
+    updatedAt: string;
+  }>;
   personalCredentials: Array<{
     id: string;
     userId: string;
@@ -179,6 +193,31 @@ export function AdminConsole() {
     if (res.ok) {
       await reloadQueue();
       setToast(`Ticket marked ${status}`);
+    }
+  }
+
+  async function reviewListing(
+    listingId: string,
+    status: "under_review" | "changes_required" | "ready_for_activation"
+  ) {
+    const res = await fetch("/api/v1/admin/verification", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "review_explore_listing",
+        listingId,
+        status,
+        reviewNote:
+          status === "ready_for_activation"
+            ? "Verified for quality, compliance and marketplace fit. Ready for Phase 2 public activation."
+            : status === "changes_required"
+            ? "Please add clearer scope, portfolio links, or commercial terms before activation."
+            : "Returned to review queue.",
+      }),
+    });
+    if (res.ok) {
+      await reloadQueue();
+      setToast(`Explore listing marked ${status.replace(/_/g, " ")}`);
     }
   }
 
@@ -388,6 +427,66 @@ export function AdminConsole() {
                           Mark Resolved
                         </OutlineButton>
                       )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </GlowCard>
+
+            {/* Explore Listings Moderation Queue */}
+            <GlowCard className="p-4 space-y-3">
+              <h2 className="text-sm font-bold flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-[var(--cera-orange-text)]" />
+                Explore Listings Review Queue ({queue.listings?.length || 0})
+              </h2>
+              {!queue.listings || queue.listings.length === 0 ? (
+                <p className="text-xs text-[var(--cera-text-muted)]">
+                  No Explore listings submitted yet.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {queue.listings.map((lst) => (
+                    <div
+                      key={lst.id}
+                      className="rounded-xl border border-[var(--cera-border)] bg-[var(--cera-nested-bg)] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="text-xs font-bold">{lst.title}</p>
+                          <StatusBadge
+                            label={lst.status.replace(/_/g, " ")}
+                            tone={
+                              lst.status === "ready_for_activation"
+                                ? "green"
+                                : lst.status === "changes_required"
+                                ? "red"
+                                : "amber"
+                            }
+                          />
+                        </div>
+                        <p className="text-[11px] text-[var(--cera-text-muted)] mt-0.5">
+                          {lst.ecosystemId} • {lst.category} • {lst.pricingLabel} •{" "}
+                          {lst.completenessPercent}% complete ({lst.contextType})
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                        <OrangeButton
+                          onClick={() =>
+                            reviewListing(lst.id, "ready_for_activation")
+                          }
+                          className="px-3 py-1.5 text-xs"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Ready for Activation
+                        </OrangeButton>
+                        <OutlineButton
+                          onClick={() =>
+                            reviewListing(lst.id, "changes_required")
+                          }
+                          className="px-3 py-1.5 text-xs text-rose-400"
+                        >
+                          <XCircle className="w-3.5 h-3.5" /> Request Changes
+                        </OutlineButton>
+                      </div>
                     </div>
                   ))}
                 </div>

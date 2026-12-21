@@ -502,16 +502,26 @@ export const exploreListings = pgTable("explore_listings", {
     .references(() => user.id, { onDelete: "cascade" }),
   businessId: text("business_id"),
   ecosystemId: text("ecosystem_id").notNull(), // 'EX01' .. 'EX09'
+  contributionType: text("contribution_type").notNull().default(""), // 'My Talent' .. 'My Idea'
   title: text("title").notNull(),
   category: text("category").notNull().default("General"),
   summary: text("summary").notNull().default(""),
   commercialModel: text("commercial_model").notNull().default("Project Based"),
   pricingLabel: text("pricing_label").notNull().default("On Request"),
   serviceArea: text("service_area").notNull().default("India"),
+  availability: text("availability").notNull().default("Available Now"),
   visibility: text("visibility").notNull().default("public"), // 'public' | 'teaser' | 'confidential' | 'private'
   status: text("status").notNull().default("draft"), // 'draft' | 'submitted' | 'under_review' | 'changes_required' | 'ready_for_activation'
   completenessPercent: integer("completeness_percent").notNull().default(40),
+  specsJson: jsonb("specs_json")
+    .$type<Record<string, unknown>>()
+    .notNull()
+    .default({}),
+  reviewNote: text("review_note").notNull().default(""),
+  submittedAt: timestamp("submitted_at"),
+  reviewedAt: timestamp("reviewed_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
 export const exploreInterests = pgTable("explore_interests", {
@@ -519,14 +529,21 @@ export const exploreInterests = pgTable("explore_interests", {
   userId: text("user_id")
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
-  itemType: text("item_type").notNull().default("requirement"), // 'saved' | 'requirement'
+  contextType: text("context_type").notNull().default("personal"),
+  businessId: text("business_id"),
+  itemType: text("item_type").notNull().default("requirement"), // 'saved' | 'requirement' | 'interest_pref' | 'launch_update'
+  itemRefId: text("item_ref_id").notNull().default(""),
   ecosystemId: text("ecosystem_id").notNull().default("EX01"),
   category: text("category").notNull().default(""),
   location: text("location").notNull().default(""),
   budgetRange: text("budget_range").notNull().default(""),
   timeline: text("timeline").notNull().default(""),
   summary: text("summary").notNull(),
-  status: text("status").notNull().default("submitted"),
+  status: text("status").notNull().default("submitted"), // 'draft' | 'submitted' | 'saved'
+  metadataJson: jsonb("metadata_json")
+    .$type<Record<string, unknown>>()
+    .notNull()
+    .default({}),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

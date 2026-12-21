@@ -19,6 +19,7 @@ import {
   isGeminiConfigured,
   runAiDraftFill,
   runAskCera,
+  runExploreListingAssist,
   runWorkTaskAiPlan,
   type CeraPromptContext,
 } from "@/lib/ai/gemini";
@@ -47,12 +48,22 @@ const AiRequestSchema = z.discriminatedUnion("action", [
     action: z.literal("plan_task"),
     taskId: z.string().min(1),
   }),
+  z.object({
+    action: z.literal("listing_assist"),
+    ecosystemName: z.string().max(80).default("Explore"),
+    contributionType: z.string().max(80).default("Offering"),
+    title: z.string().max(140).default(""),
+    category: z.string().max(80).default(""),
+    serviceArea: z.string().max(120).default("India"),
+    hint: z.string().max(400).default(""),
+  }),
 ]);
 
 const CREDIT_COSTS = {
   ask_cera: 5,
   draft_fill: 8,
   plan_task: 6,
+  listing_assist: 4,
 } as const;
 
 async function loadScopedPromptContext(
@@ -261,6 +272,19 @@ export async function POST(req: NextRequest) {
       totalTokens = result.usage.totalTokens;
       payload = { ok: true, result };
       txDesc = `AI Draft Fill: ${goal.title} (${totalTokens} tokens)`;
+    } else if (d.action === "listing_assist") {
+      const result = await runExploreListingAssist({
+        ecosystemName: d.ecosystemName,
+        contributionType: d.contributionType,
+        title: d.title,
+        category: d.category,
+        serviceArea: d.serviceArea,
+        hint: d.hint,
+        context: promptContext,
+      });
+      totalTokens = result.usage.totalTokens;
+      payload = { ok: true, result };
+      txDesc = `Explore Listing Assist (${totalTokens} tokens)`;
     } else {
       const [task] = await db
         .select()

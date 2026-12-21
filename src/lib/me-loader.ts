@@ -247,7 +247,18 @@ export async function buildMePayload(
     db
       .select()
       .from(exploreInterests)
-      .where(eq(exploreInterests.userId, uid))
+      .where(
+        isBiz
+          ? and(
+              eq(exploreInterests.userId, uid),
+              eq(exploreInterests.contextType, "business"),
+              eq(exploreInterests.businessId, bizId!)
+            )
+          : and(
+              eq(exploreInterests.userId, uid),
+              eq(exploreInterests.contextType, "personal")
+            )
+      )
       .orderBy(desc(exploreInterests.createdAt)),
     db
       .select()

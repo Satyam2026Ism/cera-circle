@@ -8,6 +8,7 @@ import {
   businesses,
   businessCredentials,
   supportTickets,
+  exploreListings,
   notifications,
 } from "@/db";
 import { getAuthenticatedContext } from "@/lib/session";
@@ -33,7 +34,7 @@ export async function GET() {
     );
   }
 
-  const [pCreds, profiles, bCreds, bizList, tickets] = await Promise.all([
+  const [pCreds, profiles, bCreds, bizList, tickets, listings] = await Promise.all([
     db
       .select()
       .from(personalCredentials)
@@ -45,6 +46,7 @@ export async function GET() {
       .orderBy(desc(businessCredentials.createdAt)),
     db.select().from(businesses).orderBy(desc(businesses.updatedAt)),
     db.select().from(supportTickets).orderBy(desc(supportTickets.createdAt)),
+    db.select().from(exploreListings).orderBy(desc(exploreListings.updatedAt)),
   ]);
 
   return NextResponse.json({
@@ -53,6 +55,7 @@ export async function GET() {
     businessCredentials: bCreds,
     businesses: bizList,
     tickets,
+    listings,
   });
 }
 
@@ -72,6 +75,12 @@ const ReviewSchema = z.discriminatedUnion("action", [
     action: z.literal("resolve_ticket"),
     ticketId: z.string(),
     status: z.enum(["in_review", "resolved"]),
+  }),
+  z.object({
+    action: z.literal("review_explore_listing"),
+    listingId: z.string(),
+    status: z.enum(["under_review", "changes_required", "ready_for_activation"]),
+    reviewNote: z.string().max(400).default(""),
   }),
 ]);
 
@@ -193,6 +202,50 @@ export async function POST(req: NextRequest) {
       .update(supportTickets)
       .set({ status: d.status })
       .where(eq(supportTickets.id, d.ticketId));
+    return NextResponse.json({ ok: true });
+  }
+
+  if (d.action === "review_explore_listing") {
+    const [listing] = await db
+      .select()
+      .from(exploreListings)
+      .where(eq(exploreListings.id, d.listingId))
+      .limit(1);
+
+    if (!listing) {
+      return NextResponse.json({ error: "Listing not found" }, { status: 404 });
+    }
+
+    const now = new Date();
+    const note =
+      d.reviewNote.trim() ||
+      (d.status === "ready_for_activation"
+        ? "Verified for quality, compliance and marketplace fit. Ready for Phase 2 public activation."
+        : d.status === "changes_required"
+        ? "Please update description/commercial details and resubmit for review."
+        : "Your listing is under review.");
+
+    await db
+      .update(exploreListings)
+      .set({
+        status: d.status,
+        reviewNote: note,
+        reviewedAt: now,
+        updatedAt: now,
+      })
+      .where(eq(exploreListings.id, listing.id));
+
+    await db.insert(notifications).values({
+      id: newId("notif"),
+      userId: listing.ownerUserId,
+      contextType: listing.contextType,
+      businessId: listing.businessId,
+      title: `Explore Listing: ${d.status.replace(/_/g, " ")}`,
+      body: `"${listing.title}" — ${note}`,
+      category: "explore",
+      isRead: false,
+    });
+
     return NextResponse.json({ ok: true });
   }
 }
