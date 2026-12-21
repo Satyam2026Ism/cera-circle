@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Compass,
   Edit3,
+  ExternalLink,
   Eye,
   FileBadge2,
   FolderKanban,
@@ -38,6 +39,7 @@ import {
 import { MePayload } from "@/types/cera";
 import { LAUNCH_INDUSTRIES } from "@/lib/constants";
 import { CeraSignatureEmblem } from "@/components/brand/CeraIcons";
+import { AchievementHexBadge } from "@/components/brand/BrandVisuals";
 import { MeStoragePanel } from "@/components/me/MeStoragePanel";
 
 export type PersonalScreen =
@@ -378,8 +380,13 @@ export function MePersonalSection({
         />
 
         <GlowCard glow className="overflow-hidden">
-          <div className="h-28 bg-gradient-to-r from-[#1A120B] via-[#2A1708] to-[#11131A] relative">
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,107,0,0.35),transparent_65%)]" />
+          <div className="h-32 relative overflow-hidden bg-[#12141C]">
+            <img
+              src="/images/cera/hero-skyline.jpg"
+              alt="Profile cover skyline"
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0D0F16] via-black/30 to-transparent" />
           </div>
           <div className="px-5 pb-5 -mt-10 relative space-y-4">
             <div className="flex items-end justify-between gap-3">
@@ -483,20 +490,53 @@ export function MePersonalSection({
 
             {portfolio.length > 0 && (
               <div className="space-y-2">
-                <p className="text-xs font-bold">Portfolio Highlights</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {portfolio.slice(0, 4).map((p) => (
-                    <div
-                      key={p.id}
-                      className="rounded-xl border border-[var(--cera-border)] bg-[var(--cera-nested-bg)] p-3"
-                    >
-                      <StatusBadge label={p.category} tone="orange" />
-                      <p className="text-xs font-bold mt-2">{p.title}</p>
-                      <p className="text-[11px] text-[var(--cera-text-muted)] line-clamp-2 mt-0.5">
-                        {p.summary}
-                      </p>
-                    </div>
-                  ))}
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-bold">Portfolio Highlights</p>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate("portfolio")}
+                    className="text-[11px] font-semibold text-[var(--cera-orange-text)] hover:underline cursor-pointer"
+                  >
+                    View All →
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  {portfolio.slice(0, 3).map((p, idx) => {
+                    const fallbackThumb =
+                      idx % 3 === 0
+                        ? "/images/cera/portfolio-wave.jpg"
+                        : idx % 3 === 1
+                        ? "/images/explore/demo-anchor.jpg"
+                        : "/images/cera/hero-skyline.jpg";
+                    return (
+                      <div
+                        key={p.id}
+                        className="group relative rounded-xl border border-[var(--cera-border)] bg-[var(--cera-nested-bg)] overflow-hidden"
+                      >
+                        <div className="relative h-24 w-full">
+                          <img
+                            src={
+                              p.mediaUrl && p.mediaType === "image"
+                                ? p.mediaUrl
+                                : fallbackThumb
+                            }
+                            alt={p.title}
+                            className="w-full h-full object-cover"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+                          <span className="absolute bottom-1.5 right-1.5 w-6 h-6 rounded-lg bg-black/75 border border-white/25 flex items-center justify-center text-white">
+                            <ExternalLink className="w-3 h-3" />
+                          </span>
+                        </div>
+                        <div className="p-2">
+                          <p className="text-[11px] font-bold truncate">{p.title}</p>
+                          <p className="text-[10px] text-[var(--cera-text-muted)] truncate">
+                            {p.category}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -875,7 +915,7 @@ export function MePersonalSection({
           ))}
         </div>
 
-        {/* Portfolio Grid */}
+        {/* Portfolio Grid (Uploaded Image 2 + ME Screen 05 style with [↗] link icon) */}
         {portfolio.length === 0 ? (
           <GlowCard className="p-6 text-center space-y-2">
             <FolderKanban className="w-7 h-7 text-[var(--cera-orange-text)] mx-auto" />
@@ -886,61 +926,77 @@ export function MePersonalSection({
           </GlowCard>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {portfolio.map((item) => (
-              <GlowCard key={item.id} className="p-4 space-y-2.5">
-                {item.mediaUrl && item.mediaType === "image" && (
-                  <img
-                    src={item.mediaUrl}
-                    alt={item.title}
-                    className="w-full h-32 object-cover rounded-xl border border-[var(--cera-border)]"
-                  />
-                )}
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <StatusBadge label={item.category} tone="orange" />
-                    <p className="text-sm font-bold mt-1.5">{item.title}</p>
-                    <p className="text-xs text-[var(--cera-text-muted)] mt-0.5">
-                      {item.summary}
-                    </p>
+            {portfolio.map((item, idx) => {
+              const fallbackThumb =
+                idx % 3 === 0
+                  ? "/images/cera/portfolio-wave.jpg"
+                  : idx % 3 === 1
+                  ? "/images/explore/demo-anchor.jpg"
+                  : "/images/cera/hero-skyline.jpg";
+              const thumbSrc =
+                item.mediaUrl && item.mediaType === "image"
+                  ? item.mediaUrl
+                  : fallbackThumb;
+              return (
+                <GlowCard key={item.id} className="overflow-hidden flex flex-col">
+                  <div className="relative h-32 w-full bg-[#0E1118]">
+                    <img
+                      src={thumbSrc}
+                      alt={item.title}
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
+                    <span className="absolute top-2 left-2">
+                      <StatusBadge label={item.category} tone="orange" />
+                    </span>
+                    {item.externalUrl && (
+                      <a
+                        href={item.externalUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label="Open external link"
+                        className="absolute bottom-2 right-2 w-7 h-7 rounded-lg bg-black/75 border border-white/25 flex items-center justify-center text-white hover:border-[#FF6B00]"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await fetch("/api/v1/me/personal", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                          action: "delete_portfolio",
-                          id: item.id,
-                        }),
-                      });
-                      await onRefresh();
-                    }}
-                    className="text-[var(--cera-text-subtle)] hover:text-rose-400 cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-                {item.externalUrl && (
-                  <a
-                    href={item.externalUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-block text-xs font-semibold text-[var(--cera-orange-text)] hover:underline"
-                  >
-                    Open External Link →
-                  </a>
-                )}
-              </GlowCard>
-            ))}
+                  <div className="p-3.5 flex items-start justify-between gap-2 flex-1">
+                    <div>
+                      <p className="text-sm font-bold">{item.title}</p>
+                      <p className="text-xs text-[var(--cera-text-muted)] mt-0.5">
+                        {item.summary}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await fetch("/api/v1/me/personal", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            action: "delete_portfolio",
+                            id: item.id,
+                          }),
+                        });
+                        await onRefresh();
+                      }}
+                      className="text-[var(--cera-text-subtle)] hover:text-rose-400 cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </GlowCard>
+              );
+            })}
           </div>
         )}
 
-        {/* Achievements & Badges Section */}
+        {/* Achievements & Badges Section — Hexagonal Golden Medallions (Image 1) */}
         <GlowCard className="p-4 space-y-3">
           <div className="flex items-center justify-between">
             <p className="text-xs font-bold">
-              Achievements & Badges ({achievements.length})
+              Achievements ({achievements.length})
             </p>
             <button
               type="button"
@@ -951,29 +1007,57 @@ export function MePersonalSection({
             </button>
           </div>
           {achievements.length === 0 ? (
-            <p className="text-xs text-[var(--cera-text-muted)]">
-              Add awards, milestones, or recognitions to showcase your impact.
-            </p>
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-4 gap-2 opacity-60">
+                <AchievementHexBadge
+                  badgeType="impact"
+                  title="Product Impact"
+                  onClick={() => {
+                    setAchBadge("impact");
+                    setAchTitle("Product Impact");
+                    setAchModal(true);
+                  }}
+                />
+                <AchievementHexBadge
+                  badgeType="leadership"
+                  title="Team Leadership"
+                  onClick={() => {
+                    setAchBadge("leadership");
+                    setAchTitle("Team Leadership");
+                    setAchModal(true);
+                  }}
+                />
+                <AchievementHexBadge
+                  badgeType="innovation"
+                  title="Innovation Award"
+                  onClick={() => {
+                    setAchBadge("innovation");
+                    setAchTitle("Innovation Award");
+                    setAchModal(true);
+                  }}
+                />
+                <AchievementHexBadge
+                  badgeType="contributor"
+                  title="Top Contributor"
+                  onClick={() => {
+                    setAchBadge("contributor");
+                    setAchTitle("Top Contributor");
+                    setAchModal(true);
+                  }}
+                />
+              </div>
+              <p className="text-[11px] text-[var(--cera-text-muted)] text-center">
+                Tap any medallion above or click + Add Achievement to save your milestones.
+              </p>
+            </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               {achievements.map((ach) => (
-                <div
-                  key={ach.id}
-                  className="rounded-xl border border-[var(--cera-border)] bg-[var(--cera-nested-bg)] p-3 flex items-start justify-between gap-2"
-                >
-                  <div className="flex items-start gap-2.5">
-                    <div className="w-8 h-8 rounded-full bg-[#FF6B00]/15 border border-[#FF6B00]/45 flex items-center justify-center text-[var(--cera-orange-text)] shrink-0">
-                      <Award className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold">{ach.title}</p>
-                      {ach.description && (
-                        <p className="text-[11px] text-[var(--cera-text-muted)] mt-0.5">
-                          {ach.description}
-                        </p>
-                      )}
-                    </div>
-                  </div>
+                <div key={ach.id} className="relative group">
+                  <AchievementHexBadge
+                    badgeType={ach.badgeKey}
+                    title={ach.title}
+                  />
                   <button
                     type="button"
                     onClick={async () => {
@@ -987,14 +1071,38 @@ export function MePersonalSection({
                       });
                       await onRefresh();
                     }}
-                    className="text-[var(--cera-text-subtle)] hover:text-rose-400 cursor-pointer"
+                    className="absolute top-1.5 right-1.5 p-1 rounded-full bg-black/70 text-rose-400 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                    aria-label="Delete achievement"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-3 h-3" />
                   </button>
                 </div>
               ))}
             </div>
           )}
+        </GlowCard>
+
+        {/* Project Highlights visual row (matching Uploaded Image 1 bottom) */}
+        <GlowCard
+          onClick={() => onNavigate("overview")}
+          className="p-3.5 flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <img
+              src="/images/cera/hero-skyline.jpg"
+              alt="Project Highlight"
+              className="w-14 h-12 rounded-xl object-cover border border-[var(--cera-border)] shrink-0"
+            />
+            <div className="min-w-0">
+              <p className="text-xs font-bold truncate">
+                {portfolio[0]?.title || "Project Highlights"}
+              </p>
+              <p className="text-[11px] text-[var(--cera-text-muted)] truncate">
+                {portfolio[0]?.summary || "Showcase verified outcomes & case studies"}
+              </p>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-[var(--cera-text-muted)] shrink-0" />
         </GlowCard>
 
         <ModalSheet
@@ -1626,22 +1734,25 @@ export function MePersonalSection({
         {/* Screen 01 3 Action Buttons: Edit Profile | Preview | Share */}
         <div className="grid grid-cols-3 gap-2 pt-1">
           <OutlineButton
+            glow
             onClick={() => onNavigate("edit")}
             className="py-2 px-2 text-xs whitespace-nowrap"
           >
-            <Edit3 className="w-3.5 h-3.5 shrink-0" /> Edit Profile
+            <Edit3 className="w-3.5 h-3.5 shrink-0 text-[var(--cera-orange-text)]" /> Edit Profile
           </OutlineButton>
           <OutlineButton
+            glow
             onClick={() => onNavigate("preview")}
             className="py-2 px-2 text-xs whitespace-nowrap"
           >
-            <Eye className="w-3.5 h-3.5 shrink-0" /> Preview
+            <Eye className="w-3.5 h-3.5 shrink-0 text-[var(--cera-orange-text)]" /> Preview
           </OutlineButton>
           <OutlineButton
+            glow
             onClick={shareProfile}
             className="py-2 px-2 text-xs whitespace-nowrap"
           >
-            <Share2 className="w-3.5 h-3.5 shrink-0" /> Share
+            <Share2 className="w-3.5 h-3.5 shrink-0 text-[var(--cera-orange-text)]" /> Share
           </OutlineButton>
         </div>
       </GlowCard>

@@ -23,6 +23,7 @@ import {
   OutlineButton,
   StatusBadge,
 } from "@/components/ui/Primitives";
+import { BrandProviderIcon } from "@/components/brand/BrandVisuals";
 import type {
   IntegrationConnectionRecord,
   IntegrationConnectorCatalogItem,
@@ -232,9 +233,11 @@ export function IntegrationsManager({
           return (
             <GlowCard key={item.providerKey} className="p-4 space-y-3">
               <div className="flex items-start justify-between gap-3 flex-wrap">
-                <div className="space-y-1 min-w-0 flex-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <p className="text-sm font-bold">{item.name}</p>
+                <div className="flex items-start gap-3 min-w-0 flex-1">
+                  <BrandProviderIcon provider={item.providerKey} size={32} />
+                  <div className="space-y-1 min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="text-sm font-bold">{item.name}</p>
                     <StatusBadge
                       label={
                         isConnected
@@ -260,12 +263,13 @@ export function IntegrationsManager({
                       }
                     />
                   </div>
-                  <p className="text-xs font-medium text-[var(--cera-text)]">
-                    {item.tagline}
-                  </p>
-                  <p className="text-[11px] text-[var(--cera-text-muted)]">
-                    {item.description}
-                  </p>
+                    <p className="text-xs font-medium text-[var(--cera-text)]">
+                      {item.tagline}
+                    </p>
+                    <p className="text-[11px] text-[var(--cera-text-muted)]">
+                      {item.description}
+                    </p>
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0 flex-wrap">

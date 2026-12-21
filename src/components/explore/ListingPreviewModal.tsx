@@ -72,6 +72,7 @@ export function ListingPreviewModal({
           <div className="relative overflow-hidden rounded-2xl border border-[var(--cera-border)] bg-gradient-to-br from-[#231523] via-[#131722] to-[#0B0C10] p-4 flex items-center justify-between gap-3">
             <ListingArtThumb
               ecosystemId={item.ecosystemId}
+              itemId={item.id}
               title={item.title}
               artTone={item.artTone}
             />
@@ -182,6 +183,7 @@ export function ListingPreviewModal({
           <div className="flex items-center gap-2 pt-1">
             {onToggleSaveDemo && (
               <OutlineButton
+                glow
                 onClick={() => onToggleSaveDemo(item)}
                 className="px-3.5 py-2 text-xs"
               >
@@ -276,18 +278,34 @@ export function ListingPreviewModal({
               )}
             </div>
           ) : (
-            <div className="h-32 flex flex-col items-center justify-center gap-1.5 text-center px-4">
-              <Sparkles className="w-6 h-6 text-[#FF6B00]" />
-              <p className="text-xs font-semibold text-white">
-                {activeMedia
-                  ? activeMedia.name
-                  : `${lst.ecosystemId} • ${lst.category}`}
-              </p>
-              <p className="text-[10px] text-zinc-400">
-                {lst.visibility === "confidential"
-                  ? "Confidential IP — Detailed files gated behind reviewer approval"
-                  : "Upload showcase photos/reels in Listing Details"}
-              </p>
+            <div className="relative h-36 overflow-hidden flex flex-col items-center justify-center gap-1.5 text-center px-4">
+              <img
+                src={
+                  lst.visibility === "confidential" ||
+                  lst.visibility === "private"
+                    ? "/images/cera/portfolio-wave.jpg"
+                    : "/images/cera/hero-skyline.jpg"
+                }
+                alt={lst.title}
+                className="absolute inset-0 w-full h-full object-cover opacity-55"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#090B11] via-[#090B11]/65 to-transparent" />
+              <div className="relative z-10 flex flex-col items-center gap-1.5">
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-[#FF6B00]/55 bg-black/60 backdrop-blur px-2.5 py-1 text-[10px] font-bold text-[#FF8C24]">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Private Phase 1 Showcase</span>
+                </div>
+                <p className="text-xs font-bold text-white drop-shadow">
+                  {activeMedia
+                    ? activeMedia.name
+                    : `${lst.ecosystemId} • ${lst.category}`}
+                </p>
+                <p className="text-[10px] text-zinc-200 max-w-xs drop-shadow">
+                  {lst.visibility === "confidential"
+                    ? "Confidential IP — Detailed files gated behind reviewer approval"
+                    : "Upload showcase photos/reels in Listing Details"}
+                </p>
+              </div>
             </div>
           )}
           <span className="absolute top-2.5 right-2.5 rounded-full bg-black/75 border border-white/15 px-2.5 py-0.5 text-[10px] font-semibold text-white">
@@ -447,6 +465,7 @@ export function ListingPreviewModal({
         <div className="flex items-center gap-2 pt-2 border-t border-[var(--cera-border)]">
           {onEditListing && (
             <OutlineButton
+              glow
               onClick={() => {
                 onClose();
                 onEditListing(lst);

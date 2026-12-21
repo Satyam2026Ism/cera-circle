@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Compass,
   Edit3,
+  ExternalLink,
   Eye,
   FileBadge2,
   Globe,
@@ -912,39 +913,64 @@ export function MeBusinessSection({
                 Add flagship enterprise projects or case studies.
               </p>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {activeBiz.portfolio.map((p) => (
-                  <div
-                    key={p.id}
-                    className="rounded-xl border border-[var(--cera-border)] bg-[var(--cera-nested-bg)] p-3 flex justify-between gap-2"
-                  >
-                    <div>
-                      <StatusBadge label={p.sector} tone="orange" />
-                      <p className="text-xs font-bold mt-1.5">{p.title}</p>
-                      <p className="text-[11px] text-[var(--cera-text-muted)] mt-0.5">
-                        {p.summary}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await fetch("/api/v1/me/business", {
-                          method: "POST",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({
-                            action: "delete_portfolio",
-                            businessId: activeBiz.id,
-                            id: p.id,
-                          }),
-                        });
-                        await onRefresh();
-                      }}
-                      className="text-[var(--cera-text-subtle)] hover:text-rose-400 cursor-pointer"
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {activeBiz.portfolio.map((p, idx) => {
+                  const thumb =
+                    p.mediaUrl && p.mediaUrl.startsWith("http")
+                      ? p.mediaUrl
+                      : idx % 3 === 0
+                      ? "/images/cera/portfolio-wave.jpg"
+                      : idx % 3 === 1
+                      ? "/images/explore/demo-anchor.jpg"
+                      : "/images/cera/hero-skyline.jpg";
+                  return (
+                    <div
+                      key={p.id}
+                      className="rounded-xl border border-[var(--cera-border)] bg-[var(--cera-nested-bg)] overflow-hidden flex flex-col"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
+                      <div className="relative h-28 w-full">
+                        <img
+                          src={thumb}
+                          alt={p.title}
+                          className="w-full h-full object-cover"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
+                        <span className="absolute top-2 left-2">
+                          <StatusBadge label={p.sector} tone="orange" />
+                        </span>
+                        <span className="absolute bottom-2 right-2 w-6 h-6 rounded-lg bg-black/75 border border-white/25 flex items-center justify-center text-white">
+                          <ExternalLink className="w-3 h-3" />
+                        </span>
+                      </div>
+                      <div className="p-3 flex justify-between gap-2 flex-1">
+                        <div>
+                          <p className="text-xs font-bold">{p.title}</p>
+                          <p className="text-[11px] text-[var(--cera-text-muted)] mt-0.5">
+                            {p.summary}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await fetch("/api/v1/me/business", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                action: "delete_portfolio",
+                                businessId: activeBiz.id,
+                                id: p.id,
+                              }),
+                            });
+                            await onRefresh();
+                          }}
+                          className="text-[var(--cera-text-subtle)] hover:text-rose-400 cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </GlowCard>
@@ -1549,8 +1575,15 @@ export function MeBusinessSection({
           onBack={() => onNavigate("overview")}
         />
         <GlowCard glow className="overflow-hidden">
-          <div className="h-28 bg-gradient-to-r from-[#1A120B] via-[#2B1707] to-[#12141A]" />
-          <div className="px-5 pb-5 -mt-9 space-y-4">
+          <div className="h-32 relative overflow-hidden bg-[#12141C]">
+            <img
+              src="/images/cera/hero-skyline.jpg"
+              alt="Business cover skyline"
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0D0F16] via-black/30 to-transparent" />
+          </div>
+          <div className="px-5 pb-5 -mt-9 relative space-y-4">
             <div className="flex items-end gap-3">
               <div className="w-16 h-16 rounded-2xl border-2 border-[#FF6B00] bg-[#14161D] flex items-center justify-center overflow-hidden">
                 {activeBiz.logoUrl ? (
@@ -1602,13 +1635,13 @@ export function MeBusinessSection({
               </OrangeButton>
               <Link
                 href="/explore"
-                className="inline-flex items-center justify-center rounded-full border border-[var(--cera-border)] bg-[var(--cera-nested-bg)] py-2 text-xs font-semibold hover:border-[#FF6B00]/60"
+                className="inline-flex items-center justify-center rounded-full border border-[#FF6B00]/55 bg-[var(--cera-nested-bg)] py-2 text-xs font-semibold shadow-[0_0_14px_rgba(255,107,0,0.18)] hover:border-[#FF6B00] transition-all"
               >
                 Enquire
               </Link>
               <Link
                 href="/explore"
-                className="inline-flex items-center justify-center rounded-full border border-[var(--cera-border)] bg-[var(--cera-nested-bg)] py-2 text-xs font-semibold hover:border-[#FF6B00]/60"
+                className="inline-flex items-center justify-center rounded-full border border-[#FF6B00]/55 bg-[var(--cera-nested-bg)] py-2 text-xs font-semibold shadow-[0_0_14px_rgba(255,107,0,0.18)] hover:border-[#FF6B00] transition-all"
               >
                 Offerings →
               </Link>
@@ -1651,6 +1684,69 @@ export function MeBusinessSection({
                 </p>
               </div>
             )}
+
+            {/* Portfolio Gallery strip matching Uploaded Image 2 */}
+            <div className="space-y-2 pt-2 border-t border-[var(--cera-border)]">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold">Portfolio Gallery</p>
+                <button
+                  type="button"
+                  onClick={() => onNavigate("portfolio")}
+                  className="text-[11px] font-semibold text-[var(--cera-orange-text)] hover:underline cursor-pointer"
+                >
+                  View All →
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {(activeBiz.portfolio.length > 0
+                  ? activeBiz.portfolio.slice(0, 3).map((item, i) => ({
+                      id: item.id,
+                      title: item.title,
+                      img:
+                        item.mediaUrl && item.mediaUrl.startsWith("http")
+                          ? item.mediaUrl
+                          : i === 0
+                          ? "/images/cera/hero-skyline.jpg"
+                          : i === 1
+                          ? "/images/cera/portfolio-wave.jpg"
+                          : "/images/explore/demo-anchor.jpg",
+                    }))
+                  : [
+                      {
+                        id: "sample-1",
+                        title: "Flagship Skyline",
+                        img: "/images/cera/hero-skyline.jpg",
+                      },
+                      {
+                        id: "sample-2",
+                        title: "Digital Showcase",
+                        img: "/images/cera/portfolio-wave.jpg",
+                      },
+                      {
+                        id: "sample-3",
+                        title: "Studio & Media",
+                        img: "/images/explore/demo-anchor.jpg",
+                      },
+                    ]
+                ).map((g) => (
+                  <div
+                    key={g.id}
+                    onClick={() => onNavigate("portfolio")}
+                    className="relative h-20 rounded-xl overflow-hidden border border-[var(--cera-border)] cursor-pointer group"
+                  >
+                    <img
+                      src={g.img}
+                      alt={g.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent" />
+                    <span className="absolute bottom-1.5 right-1.5 w-6 h-6 rounded-lg bg-black/75 border border-white/25 flex items-center justify-center text-white">
+                      <ExternalLink className="w-3 h-3" />
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </GlowCard>
       </div>
@@ -1739,22 +1835,25 @@ export function MeBusinessSection({
 
         <div className="grid grid-cols-3 gap-2">
           <OutlineButton
+            glow
             onClick={() => openEditBusinessModal(activeBiz)}
             className="py-2 px-2 text-xs whitespace-nowrap"
           >
-            <Edit3 className="w-3.5 h-3.5 shrink-0" /> Edit Info
+            <Edit3 className="w-3.5 h-3.5 shrink-0 text-[var(--cera-orange-text)]" /> Edit Info
           </OutlineButton>
           <OutlineButton
+            glow
             onClick={() => onNavigate("preview")}
             className="py-2 px-2 text-xs whitespace-nowrap"
           >
-            <Eye className="w-3.5 h-3.5 shrink-0" /> Preview
+            <Eye className="w-3.5 h-3.5 shrink-0 text-[var(--cera-orange-text)]" /> Preview
           </OutlineButton>
           <OutlineButton
+            glow
             onClick={() => setShareBizModal(true)}
             className="py-2 px-2 text-xs whitespace-nowrap"
           >
-            <Share2 className="w-3.5 h-3.5 shrink-0" /> Share
+            <Share2 className="w-3.5 h-3.5 shrink-0 text-[var(--cera-orange-text)]" /> Share
           </OutlineButton>
         </div>
       </GlowCard>

@@ -29,6 +29,7 @@ import {
   ToggleSwitch,
 } from "@/components/ui/Primitives";
 import { CeraSignatureEmblem } from "@/components/brand/CeraIcons";
+import { BrandProviderIcon } from "@/components/brand/BrandVisuals";
 import { IntegrationsManager } from "@/components/integrations/IntegrationsManager";
 import { MePayload } from "@/types/cera";
 import { CONNECTED_ACCOUNTS_CATALOG } from "@/lib/constants";
@@ -71,7 +72,7 @@ export function MeControlSection({
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
   const [totpVerifyCode, setTotpVerifyCode] = useState("");
   const [twoFaLoading, setTwoFaLoading] = useState(false);
-  const [showIdentityAccounts, setShowIdentityAccounts] = useState(false);
+  const [showIdentityAccounts, setShowIdentityAccounts] = useState(true);
 
   const [connModal, setConnModal] = useState<{
     provider: string;
@@ -684,7 +685,7 @@ export function MeControlSection({
           onBack={() => onNavigate("landing")}
         />
 
-        {/* 1. Identity & Contact Channels (collapsible to reduce cognitive load on mobile) */}
+        {/* 1. Identity & Contact Channels (collapsible + full-color Brand Icons + Supported Integrations row) */}
         <GlowCard className="p-4 space-y-2.5">
           <button
             type="button"
@@ -732,27 +733,53 @@ export function MeControlSection({
                         isConnected: isConn,
                       });
                     }}
-                    className="rounded-xl border border-[var(--cera-border)] bg-[var(--cera-nested-bg)] p-3 flex items-center justify-between gap-2 cursor-pointer hover:border-[#FF6B00]/50"
+                    className="rounded-xl border border-[var(--cera-border)] bg-[var(--cera-nested-bg)] p-3 flex items-center justify-between gap-3 cursor-pointer hover:border-[#FF6B00]/50 transition-colors"
                   >
-                    <div>
-                      <p className="text-xs font-bold">{meta.name}</p>
-                      <p className="text-[11px] text-[var(--cera-text-muted)]">
-                        {rec?.accountLabel || "Not linked"}
-                      </p>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <BrandProviderIcon provider={meta.provider} size={28} />
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold">{meta.name}</p>
+                        <p className="text-[11px] text-[var(--cera-text-muted)] truncate">
+                          {rec?.accountLabel || "Not linked"}
+                        </p>
+                      </div>
                     </div>
-                    <StatusBadge
-                      label={
-                        rec?.status === "verified"
-                          ? "Verified"
-                          : isConn
-                          ? "Linked"
-                          : "Add"
-                      }
-                      tone={isConn ? "green" : "neutral"}
-                    />
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <StatusBadge
+                        label={
+                          rec?.status === "verified"
+                            ? "Verified"
+                            : isConn
+                            ? "Linked"
+                            : "Add"
+                        }
+                        tone={isConn ? "green" : "neutral"}
+                      />
+                      <ChevronRight className="w-3.5 h-3.5 text-[var(--cera-text-muted)]" />
+                    </div>
                   </div>
                 );
               })}
+
+              <div className="rounded-xl border border-[var(--cera-border)] bg-[var(--cera-nested-bg)] p-3 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-7 h-7 rounded-lg border border-[var(--cera-border)] bg-[var(--cera-surface)] flex items-center justify-center text-[var(--cera-text)] shrink-0">
+                    <span className="grid grid-cols-2 gap-0.5 w-3.5 h-3.5">
+                      <span className="border border-current rounded-[2px]" />
+                      <span className="border border-current rounded-[2px]" />
+                      <span className="border border-current rounded-[2px]" />
+                      <span className="border border-current rounded-[2px]" />
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold">Supported Integrations</p>
+                    <p className="text-[11px] text-[var(--cera-text-muted)] truncate">
+                      Connect more tools (Gmail, Slack, YouTube, Tally, etc.)
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight className="w-3.5 h-3.5 text-[var(--cera-text-muted)] shrink-0" />
+              </div>
             </div>
           )}
         </GlowCard>

@@ -375,6 +375,7 @@ export function ExploreInterestsSection({
 
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <OutlineButton
+                  glow
                   disabled={busy}
                   onClick={() => submitRequirement("draft")}
                   className="text-xs py-2.5"

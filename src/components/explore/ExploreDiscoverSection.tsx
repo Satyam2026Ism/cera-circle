@@ -5,14 +5,22 @@ import Link from "next/link";
 import {
   AlertTriangle,
   Bookmark,
+  Briefcase,
+  Calendar,
   Compass,
+  LayoutGrid,
   List,
   MapPin,
+  Megaphone,
+  Monitor,
+  ShoppingBag,
   Sparkles,
   Star,
+  Train,
   UserCheck,
-  Briefcase,
 } from "lucide-react";
+import { BrandProviderIcon } from "@/components/brand/BrandVisuals";
+import { CeraSignatureEmblem } from "@/components/brand/CeraIcons";
 import {
   GlowCard,
   ModalSheet,
@@ -35,6 +43,18 @@ import {
   type ExploreDemoItem,
 } from "@/lib/explore-catalog";
 import type { MePayload } from "@/types/cera";
+
+const MARKETING_CAT_ICONS: Record<
+  string,
+  React.ComponentType<{ className?: string }>
+> = {
+  All: LayoutGrid,
+  Hoardings: Megaphone,
+  "Digital Billboards": Monitor,
+  "Retail Media": ShoppingBag,
+  "Transit Media": Train,
+  "Event Media": Calendar,
+};
 
 export function ExploreDiscoverSection({
   data,
@@ -384,8 +404,9 @@ export function ExploreDiscoverSection({
             Register Your Offering →
           </OrangeButton>
           <OutlineButton
+            glow
             onClick={() => onGoToInterests()}
-            className="w-full py-2.5 text-xs border-[#FF6B00]/50"
+            className="w-full py-2.5 text-xs"
           >
             Register Your Interest →
           </OutlineButton>
@@ -489,20 +510,25 @@ export function ExploreDiscoverSection({
         {/* Screen 06: Marketing Spaces 5 Category Icon Tiles */}
         {isMarketingView ? (
           <div className="flex gap-1.5 overflow-x-auto pb-1">
-            {MARKETING_SPACE_CATEGORIES.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setMarketingCat(cat.id)}
-                className={`rounded-xl border px-3 py-2 text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-all ${
-                  marketingCat === cat.id
-                    ? "border-[#FF6B00] bg-[#FF6B00]/15 text-[var(--cera-orange-text)]"
-                    : "border-[var(--cera-border)] bg-[var(--cera-surface)] text-[var(--cera-text-muted)]"
-                }`}
-              >
-                {cat.label}
-              </button>
-            ))}
+            {MARKETING_SPACE_CATEGORIES.map((cat) => {
+              const CatIcon = MARKETING_CAT_ICONS[cat.id] || LayoutGrid;
+              const active = marketingCat === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setMarketingCat(cat.id)}
+                  className={`rounded-xl border px-3 py-2 text-[11px] font-semibold whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer transition-all ${
+                    active
+                      ? "border-[#FF6B00] bg-[#FF6B00]/16 text-[var(--cera-orange-text)] shadow-[0_0_12px_rgba(255,107,0,0.22)]"
+                      : "border-[var(--cera-border)] bg-[var(--cera-surface)] text-[var(--cera-text-muted)] hover:border-[#FF6B00]/45"
+                  }`}
+                >
+                  <CatIcon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{cat.label}</span>
+                </button>
+              );
+            })}
           </div>
         ) : (
           /* Filter Pills matching Screens 03–12 */
@@ -573,7 +599,10 @@ export function ExploreDiscoverSection({
                     className="rounded-xl border border-[var(--cera-border)] bg-[var(--cera-nested-bg)] p-2.5 flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-bold truncate">{cat.name}</p>
+                      <div className="flex items-center gap-2">
+                        <BrandProviderIcon provider={cat.providerKey} size={22} />
+                        <p className="text-xs font-bold truncate">{cat.name}</p>
+                      </div>
                       <p className="text-[10px] text-[var(--cera-text-muted)] truncate">
                         {conn?.status === "connected" && conn.accountLabel
                           ? conn.accountLabel
@@ -641,6 +670,7 @@ export function ExploreDiscoverSection({
                   <div className="flex items-start gap-3">
                     <ListingArtThumb
                       ecosystemId={item.ecosystemId}
+                      itemId={item.id}
                       title={item.title}
                       artTone={item.artTone}
                       showPreviewPill={showPlayOverlay}
@@ -725,6 +755,7 @@ export function ExploreDiscoverSection({
                     <div className="flex items-center gap-2 ml-auto">
                       {item.secondaryCta && (
                         <OutlineButton
+                          glow
                           onClick={() =>
                             onOpenPreview({ kind: "demo", demoItem: item })
                           }
@@ -758,6 +789,7 @@ export function ExploreDiscoverSection({
             </p>
           </div>
           <OutlineButton
+            glow
             onClick={() => onGoToContribute(selectedEco.id)}
             className="text-xs px-3 py-1.5 shrink-0"
           >
@@ -952,8 +984,8 @@ export function ExploreDiscoverSection({
           className="w-full flex items-center justify-between gap-3 text-left cursor-pointer group"
         >
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#FF6B00]/15 border border-[#FF6B00]/45 flex items-center justify-center text-[var(--cera-orange-text)] shrink-0 font-black text-sm">
-              ∞
+            <div className="w-11 h-11 rounded-2xl bg-[#FF6B00]/12 border border-[#FF6B00]/45 flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(255,107,0,0.22)]">
+              <CeraSignatureEmblem size={30} glow />
             </div>
             <div>
               <p className="text-sm font-bold group-hover:text-[var(--cera-orange-text)] transition-colors">
@@ -968,8 +1000,9 @@ export function ExploreDiscoverSection({
         </button>
 
         <OutlineButton
+          glow
           onClick={() => onGoToInterests()}
-          className="w-full py-2 text-xs border-[#FF6B00]/55"
+          className="w-full py-2 text-xs"
         >
           Register Your Interest →
         </OutlineButton>

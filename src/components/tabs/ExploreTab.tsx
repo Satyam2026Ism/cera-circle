@@ -149,7 +149,7 @@ export function ExploreTab({
         />
       </div>
 
-      {/* 4 Internal Sections: Discover | Contribute | My Listings | Interests */}
+      {/* 4 Internal Sections: Discover | Contribute | My Listings | Interests (Screen 01 white active pill) */}
       <div className="grid grid-cols-4 rounded-full bg-[var(--cera-surface)] p-1 border border-[var(--cera-border)]">
         {(
           [
@@ -173,9 +173,9 @@ export function ExploreTab({
                 setDemoHubOpen(false);
               }
             }}
-            className={`rounded-full py-1.5 text-[11px] font-semibold cursor-pointer transition-all ${
+            className={`rounded-full py-1.5 text-[11px] font-bold cursor-pointer transition-all ${
               subTab === tab.id
-                ? "bg-[#FF6B00] text-white shadow-[0_0_12px_rgba(255,107,0,0.45)]"
+                ? "cera-pill-active-white"
                 : "text-[var(--cera-text-muted)] hover:text-[var(--cera-text)]"
             }`}
           >

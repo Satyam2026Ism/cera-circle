@@ -24,6 +24,7 @@ import {
   SubScreenHeader,
 } from "@/components/ui/Primitives";
 import { ECO_ICON_MAP } from "./ExploreArtwork";
+import { CeraSignatureEmblem } from "@/components/brand/CeraIcons";
 import type { PreviewTarget } from "./ListingPreviewModal";
 import {
   AVAILABILITY_OPTIONS,
@@ -669,7 +670,13 @@ export function ExploreContributeSection({
 
         {/* Select Ecosystem & Category */}
         <GlowCard className="p-4 space-y-3">
-          <p className="text-xs font-bold">Select Ecosystem & Category</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-bold">Select Ecosystem & Category</p>
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#FF6B00]/35 bg-[#FF6B00]/10 px-2.5 py-0.5 text-[10px] font-semibold text-[var(--cera-orange-text)]">
+              <CeraSignatureEmblem size={14} />
+              <span>Ecosystem</span>
+            </div>
+          </div>
           <select
             value={ecosystemId}
             onChange={(e) => {
@@ -915,12 +922,14 @@ export function ExploreContributeSection({
 
           <div className="grid grid-cols-3 gap-2 pt-1">
             <OutlineButton
+              glow
               onClick={handleOpenPreviewModal}
               className="text-xs py-2.5 px-2"
             >
               <Eye className="w-3.5 h-3.5" /> Preview
             </OutlineButton>
             <OutlineButton
+              glow
               disabled={submitting}
               onClick={() => saveOrSubmit(false)}
               className="text-xs py-2.5 px-2"
@@ -1309,12 +1318,14 @@ export function ExploreContributeSection({
         {/* Bottom Actions matching Screen 15 */}
         <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[var(--cera-border)]">
           <OutlineButton
+            glow
             onClick={handleOpenPreviewModal}
             className="text-xs py-2.5 px-2"
           >
             <Eye className="w-3.5 h-3.5" /> Preview
           </OutlineButton>
           <OutlineButton
+            glow
             disabled={submitting}
             onClick={() => saveOrSubmit(false)}
             className="text-xs py-2.5 px-2"

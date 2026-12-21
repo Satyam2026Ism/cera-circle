@@ -308,6 +308,7 @@ export function ExploreListingsSection({
               <Eye className="w-3.5 h-3.5" /> Preview Listing →
             </OrangeButton>
             <OutlineButton
+              glow
               onClick={() => onEditListing(selectedListing)}
               className="text-xs py-2.5"
             >
@@ -404,9 +405,9 @@ export function ExploreListingsSection({
             onClick={() =>
               setScopeFilter(tab.id as "all" | "submitted" | "drafts")
             }
-            className={`rounded-full px-3 py-1 text-[11px] font-semibold border cursor-pointer ${
+            className={`rounded-full px-3 py-1 text-[11px] font-semibold border cursor-pointer transition-all ${
               scopeFilter === tab.id
-                ? "bg-[var(--cera-surface-elevated)] border-[#FF6B00] text-[var(--cera-text)]"
+                ? "cera-pill-active-white"
                 : "bg-[var(--cera-surface)] border-[var(--cera-border)] text-[var(--cera-text-muted)]"
             }`}
           >

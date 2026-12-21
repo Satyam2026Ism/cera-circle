@@ -65,12 +65,14 @@ export function OutlineButton({
   children,
   className,
   disabled,
+  glow = false,
   onClick,
   type = "button",
 }: {
   children: React.ReactNode;
   className?: string;
   disabled?: boolean;
+  glow?: boolean;
   onClick?: () => void;
   type?: "button" | "submit";
 }) {
@@ -80,7 +82,10 @@ export function OutlineButton({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-full border border-[var(--cera-border)] bg-[var(--cera-surface-elevated)] px-4 py-2 text-xs sm:text-sm font-medium text-[var(--cera-text)] hover:border-[#FF6B00]/60 transition-colors disabled:opacity-50 cursor-pointer",
+        "inline-flex items-center justify-center gap-2 rounded-full border px-4 py-2 text-xs sm:text-sm font-medium text-[var(--cera-text)] transition-all disabled:opacity-50 cursor-pointer",
+        glow
+          ? "border-[#FF6B00]/75 bg-[var(--cera-surface-elevated)] shadow-[0_0_14px_rgba(255,107,0,0.28)] hover:bg-[#FF6B00]/15"
+          : "border-[var(--cera-border)] bg-[var(--cera-surface-elevated)] hover:border-[#FF6B00]/65",
         className
       )}
     >
