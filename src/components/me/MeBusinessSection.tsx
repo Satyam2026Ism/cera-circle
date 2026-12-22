@@ -34,11 +34,9 @@ import {
   SubScreenHeader,
 } from "@/components/ui/Primitives";
 import { BusinessRecord, MePayload } from "@/types/cera";
-import {
-  BUSINESS_PERMISSION_OPTIONS,
-  LAUNCH_INDUSTRIES,
-} from "@/lib/constants";
+import { LAUNCH_INDUSTRIES, BUSINESS_PERMISSION_OPTIONS } from "@/lib/constants";
 import { MeStoragePanel } from "@/components/me/MeStoragePanel";
+import { BusinessSetupWizard } from "@/components/me/BusinessSetupWizard";
 
 export type BusinessScreen =
   | "selector"
@@ -73,6 +71,7 @@ export function MeBusinessSection({
     data.businesses[0];
 
   // Create / Edit Business State (Screen 10)
+  const [createMode, setCreateMode] = useState<"cera" | "manual">("cera");
   const [bizName, setBizName] = useState("");
   const [bizLogoUrl, setBizLogoUrl] = useState("");
   const [bizIndustry, setBizIndustry] = useState("Technology");
@@ -112,7 +111,10 @@ export function MeBusinessSection({
   const [bCredDocName, setBCredDocName] = useState("");
 
   // Representatives & Access State (Screen 14)
-  const [repTab, setRepTab] = useState<"team" | "access">("team");
+  const [repTab, setRepTab] = useState<"team" | "departments" | "access">("team");
+  const [deptNameInput, setDeptNameInput] = useState("");
+  const [roleDeptId, setRoleDeptId] = useState("");
+  const [roleTitleInput, setRoleTitleInput] = useState("");
   const [inviteModal, setInviteModal] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteName, setInviteName] = useState("");
@@ -380,14 +382,39 @@ export function MeBusinessSection({
     );
   }
 
-  // Screen 10: Create Business Identity
+  // Screen 10: Create Business Identity (V01-V06 CERA Wizard + Manual Toggle)
   if (screen === "create") {
+    if (createMode === "cera") {
+      return (
+        <BusinessSetupWizard
+          userName={data.personal.profile?.fullName || data.user.name}
+          onSwitchManual={() => setCreateMode("manual")}
+          onCancel={() => onNavigate("selector")}
+          onCreated={async (id) => {
+            onSelectBusiness(id);
+            await onRefresh();
+            onNavigate("overview");
+          }}
+          onToast={onToast}
+        />
+      );
+    }
+
     return (
       <div className="space-y-4">
         <SubScreenHeader
           title="Create Business Identity"
-          subtitle="Set up your organisation profile. A business identity can exist before activating a Work workspace."
+          subtitle="Manual setup — switch to CERA Setup anytime for AI-guided DNA & departments."
           onBack={() => onNavigate("selector")}
+          rightSlot={
+            <OutlineButton
+              glow
+              onClick={() => setCreateMode("cera")}
+              className="text-[11px] px-3 py-1"
+            >
+              Setup with CERA
+            </OutlineButton>
+          }
         />
 
         <GlowCard className="p-4 space-y-4">
@@ -1200,7 +1227,7 @@ export function MeBusinessSection({
           }
         />
 
-        <div className="grid grid-cols-2 rounded-full bg-[var(--cera-surface)] p-1 border border-[var(--cera-border)]">
+        <div className="grid grid-cols-3 rounded-full bg-[var(--cera-surface)] p-1 border border-[var(--cera-border)]">
           <button
             type="button"
             onClick={() => setRepTab("team")}
@@ -1210,7 +1237,18 @@ export function MeBusinessSection({
                 : "text-[var(--cera-text-muted)]"
             }`}
           >
-            Team & Representatives ({activeBiz.members.length})
+            Team ({activeBiz.members.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setRepTab("departments")}
+            className={`rounded-full py-1.5 text-xs font-semibold cursor-pointer ${
+              repTab === "departments"
+                ? "bg-[#FF6B00] text-white"
+                : "text-[var(--cera-text-muted)]"
+            }`}
+          >
+            Depts ({activeBiz.departments?.length || 0})
           </button>
           <button
             type="button"
@@ -1221,11 +1259,162 @@ export function MeBusinessSection({
                 : "text-[var(--cera-text-muted)]"
             }`}
           >
-            Access Control
+            Access
           </button>
         </div>
 
-        {repTab === "team" ? (
+        {repTab === "departments" ? (
+          <div className="space-y-3">
+            {(activeBiz.departments || []).length === 0 ? (
+              <GlowCard className="p-5 text-center space-y-2">
+                <p className="text-xs font-bold">No Departments Added Yet</p>
+                <p className="text-[11px] text-[var(--cera-text-muted)]">
+                  Add departments (Creative, Production, Operations) and roles for smart task allocation in Work.
+                </p>
+              </GlowCard>
+            ) : (
+              (activeBiz.departments || []).map((dept) => (
+                <GlowCard key={dept.id} className="p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold">{dept.name}</p>
+                      <p className="text-[11px] text-[var(--cera-text-muted)]">
+                        {dept.description || "Department unit"}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await fetch("/api/v1/me/business", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            action: "delete_department",
+                            businessId: activeBiz.id,
+                            id: dept.id,
+                          }),
+                        });
+                        await onRefresh();
+                        onToast("Department removed");
+                      }}
+                      className="text-rose-400 p-1 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="space-y-1.5">
+                    {dept.roles.map((r) => (
+                      <div
+                        key={r.id}
+                        className="rounded-lg border border-[var(--cera-border)] bg-[var(--cera-nested-bg)] px-2.5 py-2 flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div>
+                          <p className="font-semibold">{r.title}</p>
+                          <p className="text-[10px] text-[var(--cera-text-muted)]">
+                            {r.responsibilities}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await fetch("/api/v1/me/business", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                action: "delete_role",
+                                businessId: activeBiz.id,
+                                id: r.id,
+                              }),
+                            });
+                            await onRefresh();
+                          }}
+                          className="text-rose-400 p-1 cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </GlowCard>
+              ))
+            )}
+
+            <GlowCard className="p-3.5 space-y-2">
+              <p className="text-xs font-bold">Add Department or Role</p>
+              <div className="flex gap-2">
+                <input
+                  value={deptNameInput}
+                  onChange={(e) => setDeptNameInput(e.target.value)}
+                  placeholder="New department (e.g. Creative)"
+                  className="flex-1 rounded-xl border border-[var(--cera-border)] bg-[var(--cera-input-bg)] px-3 py-1.5 text-xs outline-none"
+                />
+                <OutlineButton
+                  onClick={async () => {
+                    if (!deptNameInput.trim()) return;
+                    await fetch("/api/v1/me/business", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        action: "add_department",
+                        businessId: activeBiz.id,
+                        name: deptNameInput.trim(),
+                      }),
+                    });
+                    setDeptNameInput("");
+                    await onRefresh();
+                    onToast("Department added");
+                  }}
+                  className="px-3 py-1.5 text-xs"
+                >
+                  + Dept
+                </OutlineButton>
+              </div>
+              {(activeBiz.departments || []).length > 0 && (
+                <div className="flex gap-2">
+                  <select
+                    value={roleDeptId || activeBiz.departments[0].id}
+                    onChange={(e) => setRoleDeptId(e.target.value)}
+                    className="rounded-xl border border-[var(--cera-border)] bg-[var(--cera-input-bg)] px-2.5 py-1.5 text-xs outline-none"
+                  >
+                    {activeBiz.departments.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    value={roleTitleInput}
+                    onChange={(e) => setRoleTitleInput(e.target.value)}
+                    placeholder="Role title (e.g. Design Lead)"
+                    className="flex-1 rounded-xl border border-[var(--cera-border)] bg-[var(--cera-input-bg)] px-3 py-1.5 text-xs outline-none"
+                  />
+                  <OrangeButton
+                    onClick={async () => {
+                      const targetDept = roleDeptId || activeBiz.departments[0]?.id;
+                      if (!targetDept || !roleTitleInput.trim()) return;
+                      await fetch("/api/v1/me/business", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          action: "add_role",
+                          businessId: activeBiz.id,
+                          departmentId: targetDept,
+                          title: roleTitleInput.trim(),
+                        }),
+                      });
+                      setRoleTitleInput("");
+                      await onRefresh();
+                      onToast("Role added");
+                    }}
+                    className="px-3 py-1.5 text-xs"
+                  >
+                    + Role
+                  </OrangeButton>
+                </div>
+              )}
+            </GlowCard>
+          </div>
+        ) : repTab === "team" ? (
           <div className="space-y-2.5">
             {activeBiz.members.map((m) => (
               <GlowCard key={m.id} className="p-3.5 space-y-2">

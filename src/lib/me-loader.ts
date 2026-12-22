@@ -1,6 +1,7 @@
-import { and, desc, eq, inArray, or } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, or } from "drizzle-orm";
 import {
   db,
+  userProfiles,
   personalSkills,
   personalExperiences,
   personalPortfolioItems,
@@ -10,6 +11,8 @@ import {
   businessMemberships,
   businessCredentials,
   businessPortfolioItems,
+  businessDepartments,
+  businessRoles,
   storageFiles,
   storageFileVersions,
   ceraProfileItems,
@@ -27,6 +30,17 @@ import {
   ceraDrafts,
   exploreListings,
   exploreInterests,
+  workOpportunities,
+  projectBriefs,
+  workProjects,
+  taskSubmissions,
+  vendorRfqs,
+  vendorQuotations,
+  workOrders,
+  projectClosures,
+  circlePosts,
+  circleComments,
+  circleConnections,
   session as sessionTable,
   account as accountTable,
 } from "@/db";
@@ -125,6 +139,15 @@ export async function buildMePayload(
     rawPendingInvites,
     integrationsSnapshot,
     authAccounts,
+    opportunities,
+    briefs,
+    projects,
+    rfqs,
+    posts,
+    circleConns,
+    rawDiscoveredUsers,
+    rawDiscoveredBusinesses,
+    rawDiscoveredListings,
   ] = await Promise.all([
     db
       .select()
@@ -313,6 +336,138 @@ export async function buildMePayload(
       })
       .from(accountTable)
       .where(eq(accountTable.userId, uid)),
+    db
+      .select()
+      .from(workOpportunities)
+      .where(
+        isBiz
+          ? and(
+              eq(workOpportunities.contextType, "business"),
+              eq(workOpportunities.businessId, bizId!)
+            )
+          : and(
+              eq(workOpportunities.contextType, "personal"),
+              eq(workOpportunities.ownerUserId, uid)
+            )
+      )
+      .orderBy(desc(workOpportunities.createdAt)),
+    db
+      .select()
+      .from(projectBriefs)
+      .where(
+        isBiz
+          ? and(
+              eq(projectBriefs.contextType, "business"),
+              eq(projectBriefs.businessId, bizId!)
+            )
+          : and(
+              eq(projectBriefs.contextType, "personal"),
+              eq(projectBriefs.ownerUserId, uid)
+            )
+      )
+      .orderBy(desc(projectBriefs.createdAt)),
+    db
+      .select()
+      .from(workProjects)
+      .where(
+        isBiz
+          ? and(
+              eq(workProjects.contextType, "business"),
+              eq(workProjects.businessId, bizId!)
+            )
+          : and(
+              eq(workProjects.contextType, "personal"),
+              eq(workProjects.ownerUserId, uid)
+            )
+      )
+      .orderBy(desc(workProjects.createdAt)),
+    db
+      .select()
+      .from(vendorRfqs)
+      .where(
+        isBiz
+          ? and(
+              eq(vendorRfqs.contextType, "business"),
+              eq(vendorRfqs.businessId, bizId!)
+            )
+          : and(
+              eq(vendorRfqs.contextType, "personal"),
+              eq(vendorRfqs.ownerUserId, uid)
+            )
+      )
+      .orderBy(desc(vendorRfqs.createdAt)),
+    db
+      .select()
+      .from(circlePosts)
+      .where(
+        isBiz
+          ? or(
+              and(eq(circlePosts.contextType, "business"), eq(circlePosts.businessId, bizId!)),
+              eq(circlePosts.isSampleDemo, true)
+            )
+          : or(
+              and(eq(circlePosts.contextType, "personal"), eq(circlePosts.authorUserId, uid)),
+              eq(circlePosts.isSampleDemo, true)
+            )
+      )
+      .orderBy(desc(circlePosts.createdAt))
+      .limit(30),
+    db
+      .select()
+      .from(circleConnections)
+      .where(eq(circleConnections.userId, uid))
+      .orderBy(desc(circleConnections.createdAt)),
+    db
+      .select({
+        userId: userProfiles.userId,
+        fullName: userProfiles.fullName,
+        designation: userProfiles.designation,
+        industry: userProfiles.industry,
+        selectedIndustries: userProfiles.selectedIndustries,
+        location: userProfiles.location,
+        verificationStatus: userProfiles.verificationStatus,
+      })
+      .from(userProfiles)
+      .where(
+        and(
+          ne(userProfiles.userId, uid),
+          eq(userProfiles.onboardingCompleted, true)
+        )
+      )
+      .limit(24),
+    db
+      .select({
+        id: businesses.id,
+        name: businesses.name,
+        slug: businesses.slug,
+        industry: businesses.industry,
+        location: businesses.location,
+        shortDescription: businesses.shortDescription,
+        verificationStatus: businesses.verificationStatus,
+      })
+      .from(businesses)
+      .orderBy(desc(businesses.createdAt))
+      .limit(20),
+    db
+      .select({
+        id: exploreListings.id,
+        ecosystemId: exploreListings.ecosystemId,
+        contributionType: exploreListings.contributionType,
+        title: exploreListings.title,
+        category: exploreListings.category,
+        summary: exploreListings.summary,
+        pricingLabel: exploreListings.pricingLabel,
+        serviceArea: exploreListings.serviceArea,
+      })
+      .from(exploreListings)
+      .where(
+        and(
+          inArray(exploreListings.visibility, ["public", "teaser"]),
+          ne(exploreListings.ownerUserId, uid)
+        )
+      )
+      .orderBy(desc(exploreListings.createdAt))
+      .limit(20),
   ]);
 
   const joinedBizIds = memberRows
@@ -353,49 +508,139 @@ export async function buildMePayload(
 
   const bizIds = allBusinesses.map((b) => b.id);
   const fileIds = files.map((f) => f.id);
+  const projectIds = projects.map((p) => p.id);
+  const rfqIds = rfqs.map((r) => r.id);
+  const postIds = posts.map((p) => p.id);
+  const discoveredUserIds = rawDiscoveredUsers.map((u) => u.userId);
 
-  // Wave 2: Dependent details for businesses and file versions in parallel
-  const [allBizMembers, allBizCredentials, allBizPortfolio, fileVersions] =
-    await Promise.all([
-      bizIds.length > 0
-        ? db
-            .select()
-            .from(businessMemberships)
-            .where(inArray(businessMemberships.businessId, bizIds))
-            .orderBy(businessMemberships.createdAt)
-        : Promise.resolve([]),
-      bizIds.length > 0
-        ? db
-            .select()
-            .from(businessCredentials)
-            .where(inArray(businessCredentials.businessId, bizIds))
-            .orderBy(desc(businessCredentials.createdAt))
-        : Promise.resolve([]),
-      bizIds.length > 0
-        ? db
-            .select()
-            .from(businessPortfolioItems)
-            .where(inArray(businessPortfolioItems.businessId, bizIds))
-            .orderBy(desc(businessPortfolioItems.createdAt))
-        : Promise.resolve([]),
-      fileIds.length > 0
-        ? db
-            .select()
-            .from(storageFileVersions)
-            .where(inArray(storageFileVersions.fileId, fileIds))
-            .orderBy(desc(storageFileVersions.createdAt))
-        : Promise.resolve([]),
-    ]);
+  // Wave 2: Dependent details for businesses, file versions, projects, RFQs, Circle posts, and discovered profiles
+  const [
+    allBizMembers,
+    allBizCredentials,
+    allBizPortfolio,
+    allBizDepts,
+    allBizRoles,
+    fileVersions,
+    allSubmissions,
+    allClosures,
+    allQuotations,
+    allWorkOrders,
+    allComments,
+    discoveredControls,
+    discoveredUserSkills,
+  ] = await Promise.all([
+    bizIds.length > 0
+      ? db
+          .select()
+          .from(businessMemberships)
+          .where(inArray(businessMemberships.businessId, bizIds))
+          .orderBy(businessMemberships.createdAt)
+      : Promise.resolve([]),
+    bizIds.length > 0
+      ? db
+          .select()
+          .from(businessCredentials)
+          .where(inArray(businessCredentials.businessId, bizIds))
+          .orderBy(desc(businessCredentials.createdAt))
+      : Promise.resolve([]),
+    bizIds.length > 0
+      ? db
+          .select()
+          .from(businessPortfolioItems)
+          .where(inArray(businessPortfolioItems.businessId, bizIds))
+          .orderBy(desc(businessPortfolioItems.createdAt))
+      : Promise.resolve([]),
+    bizIds.length > 0
+      ? db
+          .select()
+          .from(businessDepartments)
+          .where(inArray(businessDepartments.businessId, bizIds))
+          .orderBy(businessDepartments.sortOrder, businessDepartments.createdAt)
+      : Promise.resolve([]),
+    bizIds.length > 0
+      ? db
+          .select()
+          .from(businessRoles)
+          .where(inArray(businessRoles.businessId, bizIds))
+          .orderBy(businessRoles.createdAt)
+      : Promise.resolve([]),
+    fileIds.length > 0
+      ? db
+          .select()
+          .from(storageFileVersions)
+          .where(inArray(storageFileVersions.fileId, fileIds))
+          .orderBy(desc(storageFileVersions.createdAt))
+      : Promise.resolve([]),
+    projectIds.length > 0
+      ? db
+          .select()
+          .from(taskSubmissions)
+          .where(inArray(taskSubmissions.projectId, projectIds))
+          .orderBy(desc(taskSubmissions.createdAt))
+      : Promise.resolve([]),
+    projectIds.length > 0
+      ? db
+          .select()
+          .from(projectClosures)
+          .where(inArray(projectClosures.projectId, projectIds))
+      : Promise.resolve([]),
+    rfqIds.length > 0
+      ? db
+          .select()
+          .from(vendorQuotations)
+          .where(inArray(vendorQuotations.rfqId, rfqIds))
+          .orderBy(vendorQuotations.totalQuoteNumeric)
+      : Promise.resolve([]),
+    rfqIds.length > 0
+      ? db
+          .select()
+          .from(workOrders)
+          .where(inArray(workOrders.rfqId, rfqIds))
+          .orderBy(desc(workOrders.createdAt))
+      : Promise.resolve([]),
+    postIds.length > 0
+      ? db
+          .select()
+          .from(circleComments)
+          .where(inArray(circleComments.postId, postIds))
+          .orderBy(circleComments.createdAt)
+      : Promise.resolve([]),
+    discoveredUserIds.length > 0
+      ? db
+          .select({
+            userId: userControls.userId,
+            profileVisibility: userControls.profileVisibility,
+          })
+          .from(userControls)
+          .where(inArray(userControls.userId, discoveredUserIds))
+      : Promise.resolve([]),
+    discoveredUserIds.length > 0
+      ? db
+          .select({
+            userId: personalSkills.userId,
+            name: personalSkills.name,
+          })
+          .from(personalSkills)
+          .where(inArray(personalSkills.userId, discoveredUserIds))
+      : Promise.resolve([]),
+  ]);
 
   const enrichedBusinesses = allBusinesses.map((b) => {
     const members = allBizMembers.filter((m) => m.businessId === b.id);
     const creds = allBizCredentials.filter((c) => c.businessId === b.id);
     const bPortfolio = allBizPortfolio.filter((p) => p.businessId === b.id);
+    const depts = allBizDepts
+      .filter((d) => d.businessId === b.id)
+      .map((d) => ({
+        ...d,
+        roles: allBizRoles.filter((r) => r.departmentId === d.id),
+      }));
     return {
       ...b,
       members,
       credentials: creds,
       portfolio: bPortfolio,
+      departments: depts,
       completeness: computeBusinessCompleteness({
         name: b.name,
         industry: b.industry,
@@ -408,6 +653,40 @@ export async function buildMePayload(
       }),
     };
   });
+
+  const enrichedProjects = projects.map((p) => ({
+    ...p,
+    submissions: allSubmissions.filter((s) => s.projectId === p.id),
+    closure: allClosures.find((c) => c.projectId === p.id) || null,
+  }));
+
+  const enrichedRfqs = rfqs.map((r) => ({
+    ...r,
+    quotations: allQuotations.filter((q) => q.rfqId === r.id),
+    workOrders: allWorkOrders.filter((w) => w.rfqId === r.id),
+  }));
+
+  const enrichedPosts = posts.map((post) => ({
+    ...post,
+    comments: allComments.filter((c) => c.postId === post.id),
+  }));
+
+  const privateDiscoveredIds = new Set(
+    discoveredControls
+      .filter((c) => c.profileVisibility === "private")
+      .map((c) => c.userId)
+  );
+  const discoveredProfiles = rawDiscoveredUsers
+    .filter((u) => !privateDiscoveredIds.has(u.userId))
+    .map((u) => ({
+      ...u,
+      skills: discoveredUserSkills
+        .filter((s) => s.userId === u.userId)
+        .slice(0, 6)
+        .map((s) => s.name),
+    }));
+
+  const discoveredBusinesses = rawDiscoveredBusinesses.filter((b) => b.id !== bizId);
 
   const enrichedFiles = files.map((f) => ({
     ...f,
@@ -481,6 +760,17 @@ export async function buildMePayload(
         drafts,
         listings,
         interests,
+        opportunities,
+        briefs,
+        projects: enrichedProjects,
+        rfqs: enrichedRfqs,
+      },
+      circle: {
+        posts: enrichedPosts,
+        connections: circleConns,
+        discoveredProfiles,
+        discoveredBusinesses,
+        discoveredListings: rawDiscoveredListings,
       },
       integrations: integrationsSnapshot,
     })

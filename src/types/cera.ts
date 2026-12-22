@@ -28,6 +28,11 @@ export interface UserProfileRecord {
   onboardingStep: number;
   onboardingCompleted: boolean;
   verificationStatus: "unverified" | "pending" | "verified";
+  professionalRoles?: string[];
+  workingStyle?: string;
+  availabilityLabel?: string;
+  pricingModel?: string;
+  ecosystemPrefs?: Record<string, boolean>;
   profileViews: number;
   connectionsCount: number;
   followingCount: number;
@@ -128,6 +133,27 @@ export interface BusinessCredentialRecord {
   status: "pending_review" | "verified" | "rejected";
 }
 
+export interface BusinessRoleRecord {
+  id: string;
+  businessId: string;
+  departmentId: string;
+  title: string;
+  responsibilities: string;
+  skillsJson: string[];
+  assignedMemberId: string | null;
+}
+
+export interface BusinessDepartmentRecord {
+  id: string;
+  businessId: string;
+  name: string;
+  description: string;
+  bannerUrl: string;
+  sortOrder: number;
+  isApproved: boolean;
+  roles: BusinessRoleRecord[];
+}
+
 export interface BusinessPortfolioRecord {
   id: string;
   businessId: string;
@@ -173,6 +199,7 @@ export interface BusinessRecord {
   members: BusinessMemberRecord[];
   credentials: BusinessCredentialRecord[];
   portfolio: BusinessPortfolioRecord[];
+  departments: BusinessDepartmentRecord[];
   completeness: number;
 }
 
@@ -297,13 +324,240 @@ export interface SessionRecord {
 
 export interface WorkTaskRecord {
   id: string;
+  projectId: string | null;
+  workstream: string;
+  phaseName: string;
   title: string;
+  description: string;
   expectedResult: string;
   deadline: string;
   executionMethod: "do_myself" | "assign_team" | "use_tool" | "ask_cera" | "source_externally";
   status: "today" | "upcoming" | "overdue" | "completed";
   approvalStatus: "none" | "pending_approval" | "approved" | "rejected";
   projectName: string;
+  deliverablesJson: Array<{ id: string; label: string; done: boolean }>;
+  attachmentsJson: Array<{ id: string; name: string; url: string; mimeType?: string }>;
+  assignedToName: string;
+  fitScore: number;
+  submissionStage: string;
+  scheduledTime: string;
+  isUrgent: boolean;
+  isOnGround: boolean;
+}
+
+export interface WorkOpportunityRecord {
+  id: string;
+  contextType: "personal" | "business";
+  businessId: string | null;
+  clientName: string;
+  title: string;
+  eventType: string;
+  tentativeDate: string;
+  location: string;
+  summary: string;
+  deliverablesJson: string[];
+  internalOwnerName: string;
+  aiEvaluationJson: {
+    probableScope: string[];
+    recommendation: string;
+    nextSteps: string[];
+  } | null;
+  status: string;
+  isSampleDemo: boolean;
+  createdAt: string;
+}
+
+export interface ProjectBriefRecord {
+  id: string;
+  opportunityId: string | null;
+  title: string;
+  clientName: string;
+  objective: string;
+  deliverablesJson: string[];
+  audience: string;
+  venueNeeds: string;
+  constraintsJson: string[];
+  timelineJson: Array<{ phase: string; window: string }>;
+  stakeholdersJson: Array<{ side: string; summary: string }>;
+  rawInputsJson: {
+    callTranscript?: string;
+    callDuration?: string;
+    notes?: string;
+    attachments?: Array<{ name: string; size?: string; url?: string }>;
+  };
+  clarificationsJson: Array<{ question: string; answer: string }>;
+  versionLabel: string;
+  status: string;
+  isSampleDemo: boolean;
+  createdAt: string;
+}
+
+export interface TaskSubmissionRecord {
+  id: string;
+  projectId: string;
+  taskId: string;
+  authorName: string;
+  authorRole: string;
+  stage: string;
+  title: string;
+  comment: string;
+  conceptBoardsJson: Array<{ id: string; label: string; imageUrl: string; caption: string }>;
+  createdAt: string;
+}
+
+export interface VendorQuotationRecord {
+  id: string;
+  rfqId: string;
+  vendorName: string;
+  rating: string;
+  reviewsCount: number;
+  verifiedSample: boolean;
+  totalQuoteLabel: string;
+  totalQuoteNumeric: number;
+  scopeCoverage: string;
+  deliveryTimeline: string;
+  commercialTerms: string;
+  warrantySupport: string;
+  isShortlisted: boolean;
+  isSelected: boolean;
+}
+
+export interface WorkOrderRecord {
+  id: string;
+  rfqId: string | null;
+  projectId: string | null;
+  quotationId: string | null;
+  orderNumber: string;
+  vendorName: string;
+  scopeSummary: string;
+  amountLabel: string;
+  deliveryDeadline: string;
+  status: string;
+  vendorProgressNotes: string;
+  vendorUploadsJson: Array<{ id: string; name: string; url: string; uploadedAt: string }>;
+  createdAt: string;
+}
+
+export interface VendorRfqRecord {
+  id: string;
+  projectId: string | null;
+  title: string;
+  clientLabel: string;
+  requirementsJson: string[];
+  eventDates: string;
+  venue: string;
+  estimatedPax: string;
+  status: string;
+  isSampleDemo: boolean;
+  quotations: VendorQuotationRecord[];
+  workOrders: WorkOrderRecord[];
+  createdAt: string;
+}
+
+export interface ProjectClosureRecord {
+  id: string;
+  projectId: string;
+  deliverablesChecklistJson: Array<{ label: string; done: boolean }>;
+  pendingConfirmationsJson: Array<{ label: string; status: string }>;
+  vendorClosureJson: Array<{ label: string; done: boolean }>;
+  clientSignOffStatus: string;
+  outcomesJson: string[];
+  wentWellJson: string[];
+  lessonsLearnedJson: string[];
+  teamFeedbackQuote: string;
+  recommendationsJson: string[];
+  workflowUpdatesJson: string[];
+  nextActionsJson: Array<{ label: string; status: "done" | "next" }>;
+  closedAt: string | null;
+}
+
+export interface WorkProjectRecord {
+  id: string;
+  contextType: "personal" | "business";
+  businessId: string | null;
+  briefId: string | null;
+  name: string;
+  clientName: string;
+  ownerName: string;
+  teamLabel: string;
+  timelineLabel: string;
+  location: string;
+  healthStatus: string;
+  progressPercent: number;
+  phasesJson: Array<{
+    code: string;
+    name: string;
+    window: string;
+    status: string;
+    taskCount: number;
+    ownerCount: number;
+  }>;
+  workstreamsJson: Array<{
+    name: string;
+    subtitle: string;
+    status: string;
+    progressPercent: number;
+  }>;
+  executionMode: string;
+  clientPortalToken: string;
+  vendorPortalToken: string;
+  liveOpsUpdatesJson: Array<{
+    id: string;
+    message: string;
+    timestamp: string;
+    visibleToClient: boolean;
+    kind: string;
+  }>;
+  isSampleDemo: boolean;
+  submissions: TaskSubmissionRecord[];
+  closure: ProjectClosureRecord | null;
+  createdAt: string;
+}
+
+export interface CircleCommentRecord {
+  id: string;
+  postId: string;
+  parentCommentId: string | null;
+  authorUserId: string;
+  authorName: string;
+  authorRoleLabel: string;
+  content: string;
+  likesCount: number;
+  createdAt: string;
+}
+
+export interface CirclePostRecord {
+  id: string;
+  authorUserId: string;
+  authorName: string;
+  authorHandle: string;
+  authorRoleLabel: string;
+  authorAvatarUrl: string;
+  isVerifiedAuthor: boolean;
+  category: string;
+  tag: string;
+  title: string;
+  content: string;
+  hashtagsJson: string[];
+  mediaJson: Array<{ id: string; url: string; caption?: string }>;
+  linkedProjectId: string | null;
+  likedByUserIds: string[];
+  likesCount: number;
+  commentsCount: number;
+  sharesCount: number;
+  isSampleDemo: boolean;
+  comments: CircleCommentRecord[];
+  createdAt: string;
+}
+
+export interface CircleConnectionRecord {
+  id: string;
+  targetKey: string;
+  targetType: string;
+  targetName: string;
+  targetSubtitle: string;
+  status: string;
+  createdAt: string;
 }
 
 export interface IntegrationConnectorCatalogItem {
@@ -502,6 +756,43 @@ export interface MePayload {
     drafts: CeraDraftRecord[];
     listings: ExploreListingRecord[];
     interests: ExploreInterestRecord[];
+    opportunities: WorkOpportunityRecord[];
+    briefs: ProjectBriefRecord[];
+    projects: WorkProjectRecord[];
+    rfqs: VendorRfqRecord[];
+  };
+  circle: {
+    posts: CirclePostRecord[];
+    connections: CircleConnectionRecord[];
+    discoveredProfiles?: Array<{
+      userId: string;
+      fullName: string;
+      designation: string;
+      industry: string;
+      selectedIndustries: string[];
+      location: string;
+      skills: string[];
+      verificationStatus: string;
+    }>;
+    discoveredBusinesses?: Array<{
+      id: string;
+      name: string;
+      slug: string;
+      industry: string;
+      location: string;
+      shortDescription: string;
+      verificationStatus: string;
+    }>;
+    discoveredListings?: Array<{
+      id: string;
+      ecosystemId: string;
+      contributionType: string;
+      title: string;
+      category: string;
+      summary: string;
+      pricingLabel: string;
+      serviceArea: string;
+    }>;
   };
   integrations: {
     catalog: IntegrationConnectorCatalogItem[];

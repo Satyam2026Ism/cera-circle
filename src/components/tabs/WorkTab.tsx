@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   AlertCircle,
   Briefcase,
-  CheckCircle2,
   ChevronRight,
   FolderKanban,
   Layers,
@@ -16,6 +15,7 @@ import {
   Users,
 } from "lucide-react";
 import {
+  CheckCircleToggle,
   GlowCard,
   ModalSheet,
   OrangeButton,
@@ -26,6 +26,7 @@ import {
 import { MePayload, WorkTaskRecord } from "@/types/cera";
 import { WORK_DEMO_WORKSPACES } from "@/lib/constants";
 import { TaskToolExecutorModal } from "@/components/integrations/TaskToolExecutorModal";
+import { ProjectLifecycleSuite } from "@/components/work/ProjectLifecycleSuite";
 
 export function WorkTab({
   data,
@@ -34,7 +35,7 @@ export function WorkTab({
   data: MePayload;
   onRefresh: () => Promise<void>;
 }) {
-  const [view, setView] = useState<"overview" | "demo_picker">("overview");
+  const [view, setView] = useState<"overview" | "projects" | "demo_picker">("overview");
   const [selectedDemoId, setSelectedDemoId] = useState<string>("event_agency");
   const [taskModal, setTaskModal] = useState(false);
   const [taskTitle, setTaskTitle] = useState("");
@@ -69,6 +70,7 @@ export function WorkTab({
     }>;
   } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [optimisticDone, setOptimisticDone] = useState<Record<string, boolean>>({});
 
   const demo =
     WORK_DEMO_WORKSPACES.find((w) => w.id === selectedDemoId) ||
@@ -124,16 +126,26 @@ export function WorkTab({
   }
 
   async function toggleDone(taskId: string, isDone: boolean) {
-    await fetch("/api/v1/workspace", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "update_task",
-        id: taskId,
-        status: isDone ? "today" : "completed",
-      }),
-    });
-    await onRefresh();
+    const nextDone = !isDone;
+    setOptimisticDone((prev) => ({ ...prev, [taskId]: nextDone }));
+    try {
+      await fetch("/api/v1/workspace", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update_task",
+          id: taskId,
+          status: isDone ? "today" : "completed",
+        }),
+      });
+      await onRefresh();
+    } finally {
+      setOptimisticDone((prev) => {
+        const copy = { ...prev };
+        delete copy[taskId];
+        return copy;
+      });
+    }
   }
 
   async function handleOpenAiPlan(task: WorkTaskRecord) {
@@ -231,7 +243,7 @@ export function WorkTab({
   return (
     <div className="space-y-4">
       {/* Work Overview Header (Matches Batch 08) */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold">Work Overview</h1>
           <p className="text-xs text-[var(--cera-text-muted)]">
@@ -240,7 +252,19 @@ export function WorkTab({
               : `${demo.title} (Demo Preview + Your Tasks)`}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <OutlineButton
+            glow
+            onClick={() =>
+              setView(view === "projects" ? "overview" : "projects")
+            }
+            className="px-3 py-1.5 text-xs"
+          >
+            <FolderKanban className="w-3.5 h-3.5 text-[var(--cera-orange-text)]" />{" "}
+            {view === "projects"
+              ? "Work Summary"
+              : `Projects (${data.workspace.projects?.length || 0})`}
+          </OutlineButton>
           <OutlineButton
             onClick={() => setView("demo_picker")}
             className="px-3 py-1.5 text-xs"
@@ -255,6 +279,19 @@ export function WorkTab({
           </OrangeButton>
         </div>
       </div>
+
+      {view === "projects" && (
+        <ProjectLifecycleSuite
+          data={data}
+          onRefresh={onRefresh}
+          onOpenTaskTools={(t) => setExecTask(t)}
+          onOpenTaskAi={(t) => handleOpenAiPlan(t)}
+          onToast={(msg) => setToast(msg)}
+        />
+      )}
+
+      {view === "overview" && (
+        <>
 
       {/* Dashboard Widgets Grid (Batch 08) */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -342,7 +379,10 @@ export function WorkTab({
         ) : (
           <div className="space-y-2.5">
             {data.workspace.tasks.map((t) => {
-              const done = t.status === "completed";
+              const done =
+                t.id in optimisticDone
+                  ? optimisticDone[t.id]
+                  : t.status === "completed";
               const taskReceipts = data.integrations.executionLogs.filter(
                 (l) => l.taskId === t.id
               );
@@ -352,19 +392,20 @@ export function WorkTab({
               return (
                 <div
                   key={t.id}
-                  className="rounded-xl border border-[var(--cera-border)] bg-[var(--cera-nested-bg)] p-3 space-y-2"
+                  className={`rounded-xl border p-3 space-y-2 transition-colors duration-200 ${
+                    done
+                      ? "border-emerald-500/35 bg-emerald-500/[0.04]"
+                      : "border-[var(--cera-border)] bg-[var(--cera-nested-bg)]"
+                  }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <button
                       type="button"
                       onClick={() => toggleDone(t.id, done)}
-                      className="flex items-start gap-2.5 text-left cursor-pointer"
+                      className="group flex items-start gap-2.5 text-left cursor-pointer"
+                      aria-label={done ? `Mark ${t.title} incomplete` : `Complete ${t.title}`}
                     >
-                      <CheckCircle2
-                        className={`w-4 h-4 mt-0.5 shrink-0 ${
-                          done ? "text-emerald-400" : "text-[var(--cera-text-subtle)]"
-                        }`}
-                      />
+                      <CheckCircleToggle checked={done} className="mt-0.5" />
                       <div>
                         <p
                           className={`text-xs font-bold ${
@@ -509,6 +550,8 @@ export function WorkTab({
           </OrangeButton>
         </Link>
       </GlowCard>
+      </>
+      )}
 
       <ModalSheet
         open={taskModal}

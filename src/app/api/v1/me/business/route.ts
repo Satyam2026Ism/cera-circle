@@ -7,6 +7,9 @@ import {
   businessMemberships,
   businessCredentials,
   businessPortfolioItems,
+  businessDepartments,
+  businessRoles,
+  ceraMemoryItems,
   userProfiles,
 } from "@/db";
 import {
@@ -22,8 +25,32 @@ const CreateBusinessSchema = z.object({
   companyType: z.enum(["startup", "sme", "enterprise", "other"]).default("startup"),
   location: z.string().max(140).default(""),
   website: z.string().max(240).default(""),
-  shortDescription: z.string().max(400).default(""),
+  shortDescription: z.string().max(600).default(""),
   logoUrl: z.string().max(1000).default(""),
+  serviceCategories: z.array(z.string()).optional(),
+  productLines: z.array(z.string()).optional(),
+  highlights: z
+    .array(z.object({ title: z.string(), subtitle: z.string(), icon: z.string() }))
+    .optional(),
+  departments: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(100),
+        description: z.string().max(240).default(""),
+        bannerUrl: z.string().max(500).default(""),
+        roles: z
+          .array(
+            z.object({
+              title: z.string().min(1).max(100),
+              responsibilities: z.string().max(300).default(""),
+              skills: z.array(z.string()).default([]),
+            })
+          )
+          .default([]),
+      })
+    )
+    .optional(),
+  dnaSummary: z.string().max(800).optional(),
   isDraft: z.boolean().default(false),
   switchActive: z.boolean().default(true),
 });
@@ -87,6 +114,52 @@ const BusinessSubActionSchema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("delete_portfolio"),
+    businessId: z.string(),
+    id: z.string(),
+  }),
+  z.object({
+    action: z.literal("save_departments_roles"),
+    businessId: z.string(),
+    departments: z.array(
+      z.object({
+        id: z.string().optional(),
+        name: z.string().min(1).max(100),
+        description: z.string().max(240).default(""),
+        bannerUrl: z.string().max(500).default(""),
+        isApproved: z.boolean().default(true),
+        roles: z
+          .array(
+            z.object({
+              title: z.string().min(1).max(100),
+              responsibilities: z.string().max(300).default(""),
+              skills: z.array(z.string()).default([]),
+            })
+          )
+          .default([]),
+      })
+    ),
+  }),
+  z.object({
+    action: z.literal("add_department"),
+    businessId: z.string(),
+    name: z.string().min(1).max(100),
+    description: z.string().max(240).default(""),
+  }),
+  z.object({
+    action: z.literal("delete_department"),
+    businessId: z.string(),
+    id: z.string(),
+  }),
+  z.object({
+    action: z.literal("add_role"),
+    businessId: z.string(),
+    departmentId: z.string(),
+    title: z.string().min(1).max(100),
+    responsibilities: z.string().max(300).default(""),
+    skills: z.array(z.string()).default([]),
+  }),
+  z.object({
+    action: z.literal("delete_role"),
     businessId: z.string(),
     id: z.string(),
   }),
@@ -182,6 +255,105 @@ export async function POST(req: NextRequest) {
         );
       return NextResponse.json({ ok: true });
     }
+
+    if (d.action === "save_departments_roles") {
+      if (!hasBusinessPermission(access.permissions, "admin")) {
+        return NextResponse.json({ error: "Admin permission required" }, { status: 403 });
+      }
+      await db
+        .delete(businessDepartments)
+        .where(eq(businessDepartments.businessId, d.businessId));
+
+      for (let i = 0; i < d.departments.length; i++) {
+        const dept = d.departments[i];
+        const deptId = newId("bdept");
+        await db.insert(businessDepartments).values({
+          id: deptId,
+          businessId: d.businessId,
+          name: dept.name.trim(),
+          description: dept.description.trim(),
+          bannerUrl: dept.bannerUrl || "/images/cera/hero-skyline.jpg",
+          sortOrder: i,
+          isApproved: dept.isApproved,
+        });
+        if (dept.roles.length > 0) {
+          await db.insert(businessRoles).values(
+            dept.roles.map((r) => ({
+              id: newId("brole"),
+              businessId: d.businessId,
+              departmentId: deptId,
+              title: r.title.trim(),
+              responsibilities: r.responsibilities.trim(),
+              skillsJson: r.skills,
+            }))
+          );
+        }
+      }
+      return NextResponse.json({ ok: true });
+    }
+
+    if (d.action === "add_department") {
+      if (!hasBusinessPermission(access.permissions, "admin")) {
+        return NextResponse.json({ error: "Admin permission required" }, { status: 403 });
+      }
+      const id = newId("bdept");
+      await db.insert(businessDepartments).values({
+        id,
+        businessId: d.businessId,
+        name: d.name.trim(),
+        description: d.description.trim(),
+        bannerUrl: "/images/cera/portfolio-wave.jpg",
+        sortOrder: 99,
+        isApproved: true,
+      });
+      return NextResponse.json({ ok: true, id });
+    }
+
+    if (d.action === "delete_department") {
+      if (!hasBusinessPermission(access.permissions, "admin")) {
+        return NextResponse.json({ error: "Admin permission required" }, { status: 403 });
+      }
+      await db
+        .delete(businessDepartments)
+        .where(
+          and(
+            eq(businessDepartments.id, d.id),
+            eq(businessDepartments.businessId, d.businessId)
+          )
+        );
+      return NextResponse.json({ ok: true });
+    }
+
+    if (d.action === "add_role") {
+      if (!hasBusinessPermission(access.permissions, "admin")) {
+        return NextResponse.json({ error: "Admin permission required" }, { status: 403 });
+      }
+      const id = newId("brole");
+      await db.insert(businessRoles).values({
+        id,
+        businessId: d.businessId,
+        departmentId: d.departmentId,
+        title: d.title.trim(),
+        responsibilities: d.responsibilities.trim(),
+        skillsJson: d.skills,
+      });
+      return NextResponse.json({ ok: true, id });
+    }
+
+    if (d.action === "delete_role") {
+      if (!hasBusinessPermission(access.permissions, "admin")) {
+        return NextResponse.json({ error: "Admin permission required" }, { status: 403 });
+      }
+      await db
+        .delete(businessRoles)
+        .where(
+          and(
+            eq(businessRoles.id, d.id),
+            eq(businessRoles.businessId, d.businessId)
+          )
+        );
+      return NextResponse.json({ ok: true });
+    }
   }
 
   const parsed = CreateBusinessSchema.safeParse(body);
@@ -209,13 +381,60 @@ export async function POST(req: NextRequest) {
     logoUrl: d.logoUrl,
     officeLocations: d.location.trim() ? [d.location.trim()] : [],
     serviceAreas: d.location.trim() ? [d.location.trim()] : ["India"],
-    highlights: [
-      { title: "Accountable Execution", subtitle: "Structured delivery", icon: "award" },
-      { title: "Verified Identity", subtitle: "Transparent terms", icon: "shield" },
-    ],
+    serviceCategories: d.serviceCategories || [],
+    productLines: d.productLines || [],
+    highlights:
+      d.highlights && d.highlights.length > 0
+        ? d.highlights
+        : [
+            { title: "Accountable Execution", subtitle: "Structured delivery", icon: "award" },
+            { title: "Verified Identity", subtitle: "Transparent terms", icon: "shield" },
+          ],
     isDraft: d.isDraft,
     verificationStatus: "unverified",
   });
+
+  if (d.departments && d.departments.length > 0) {
+    for (let i = 0; i < d.departments.length; i++) {
+      const dept = d.departments[i];
+      const deptId = newId("bdept");
+      await db.insert(businessDepartments).values({
+        id: deptId,
+        businessId,
+        name: dept.name.trim(),
+        description: dept.description.trim(),
+        bannerUrl: dept.bannerUrl || "/images/cera/hero-skyline.jpg",
+        sortOrder: i,
+        isApproved: true,
+      });
+      if (dept.roles && dept.roles.length > 0) {
+        await db.insert(businessRoles).values(
+          dept.roles.map((r) => ({
+            id: newId("brole"),
+            businessId,
+            departmentId: deptId,
+            title: r.title.trim(),
+            responsibilities: r.responsibilities.trim(),
+            skillsJson: r.skills,
+          }))
+        );
+      }
+    }
+  }
+
+  if (d.dnaSummary?.trim()) {
+    await db.insert(ceraMemoryItems).values({
+      id: newId("cmem"),
+      userId: ctx.user.id,
+      contextType: "business",
+      businessId,
+      title: `${d.name.trim()} Business DNA`,
+      content: d.dnaSummary.trim(),
+      category: "Working Context",
+      sourceLabel: "Business Setup Journey",
+      isActive: true,
+    });
+  }
 
   await db.insert(businessMemberships).values({
     id: newId("mem"),

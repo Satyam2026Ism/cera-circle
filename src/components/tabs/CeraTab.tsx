@@ -7,11 +7,13 @@ import {
   CheckCircle2,
   FileText,
   ListPlus,
+  Mic,
   RotateCcw,
   Sparkles,
   Wand2,
 } from "lucide-react";
 import { CeraSignatureEmblem } from "@/components/brand/CeraIcons";
+import { VoiceRecorderWidget } from "@/components/cera/VoiceRecorderWidget";
 import {
   GlowCard,
   ModalSheet,
@@ -73,6 +75,7 @@ export function CeraTab({
   const [creatingBatch, setCreatingBatch] = useState(false);
   const [savingAiDraft, setSavingAiDraft] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   async function handleSaveDraft(e: React.FormEvent) {
@@ -257,15 +260,27 @@ export function CeraTab({
         </div>
       </GlowCard>
 
-      {/* Ask CERA Touchpoint Bar */}
+      {/* Ask CERA Touchpoint Bar + Voice Input Toggle (Talk to CERA) */}
       <form onSubmit={handleAskAnything} className="flex gap-2">
+        <button
+          type="button"
+          onClick={() => setVoiceOpen((v) => !v)}
+          title="Talk to CERA (Voice)"
+          className={`w-10 h-10 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+            voiceOpen
+              ? "bg-[#FF6B00] border-[#FF8C24] text-white"
+              : "border-[var(--cera-border)] bg-[var(--cera-surface)] text-[var(--cera-orange-text)] hover:border-[#FF6B00]/60"
+          }`}
+        >
+          <Mic className="w-4 h-4" />
+        </button>
         <input
           value={askPrompt}
           onChange={(e) => setAskPrompt(e.target.value)}
           placeholder={
             askResult
               ? "Ask a follow-up (e.g. shorten timeline or adjust tasks)..."
-              : "Ask CERA anything or describe a goal (5 credits)..."
+              : "Ask or speak to CERA anything (5 credits)..."
           }
           className="flex-1 rounded-full border border-[var(--cera-border)] bg-[var(--cera-surface)] px-4 py-2.5 text-sm text-[var(--cera-text)] outline-none focus:border-[#FF6B00]"
         />
@@ -277,6 +292,15 @@ export function CeraTab({
           <Sparkles className="w-3.5 h-3.5" /> Ask CERA
         </OrangeButton>
       </form>
+
+      {voiceOpen && (
+        <VoiceRecorderWidget
+          title="Talk to CERA"
+          subtitle="Speak naturally in English, Hindi, or Hinglish — CERA populates your prompt."
+          onTranscriptChange={(txt) => setAskPrompt(txt)}
+          onFinished={() => setVoiceOpen(false)}
+        />
+      )}
 
       {askError && (
         <GlowCard className="p-3.5 text-xs text-rose-400 border-rose-500/45">

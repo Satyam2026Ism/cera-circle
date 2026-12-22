@@ -1,32 +1,56 @@
 import { GoogleGenAI } from "@google/genai";
+import type { AiInlinePart } from "@/lib/ai/file-intake";
 
 export const CERA_DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite" as const;
-const CERA_FALLBACK_GEMINI_MODEL = "gemini-2.5-flash" as const;
+const CERA_FALLBACK_GEMINI_MODEL = "gemini-4-hydrogen" as const;
+
+function buildInteractionsInput(prompt: string, inlineParts?: AiInlinePart[]) {
+  if (!inlineParts || inlineParts.length === 0) return prompt;
+  const parts = inlineParts.map((part) => {
+    const mime = part.inlineData.mimeType;
+    if (mime.startsWith("image/")) {
+      return {
+        type: "image" as const,
+        mime_type: mime,
+        data: part.inlineData.data,
+      };
+    }
+    return {
+      type: "document" as const,
+      mime_type: mime,
+      data: part.inlineData.data,
+    };
+  });
+  return [...parts, { type: "text" as const, text: prompt }];
+}
 
 async function callGeminiFallbackJson(params: {
   prompt: string;
   systemInstruction: string;
   temperature: number;
   maxOutputTokens: number;
+  inlineParts?: AiInlinePart[];
 }) {
   const ai = getGeminiClient();
-  const res = await ai.models.generateContent({
+  const interaction = await ai.interactions.create({
     model: CERA_FALLBACK_GEMINI_MODEL,
-    contents: params.prompt,
-    config: {
-      systemInstruction: params.systemInstruction,
-      temperature: params.temperature,
-      maxOutputTokens: params.maxOutputTokens,
-      responseMimeType: "application/json",
+    input: buildInteractionsInput(params.prompt, params.inlineParts),
+    system_instruction: params.systemInstruction,
+    store: false,
+    generation_config: {
+      max_output_tokens: params.maxOutputTokens,
+    },
+    response_format: {
+      type: "text",
+      mime_type: "application/json",
     },
   });
+  if (interaction.status === "failed") {
+    throw new Error("Gemini fallback request failed.");
+  }
   return {
-    text: res.text || "",
-    usage: {
-      inputTokens: res.usageMetadata?.promptTokenCount || 0,
-      outputTokens: res.usageMetadata?.candidatesTokenCount || 0,
-      totalTokens: res.usageMetadata?.totalTokenCount || 0,
-    },
+    text: interaction.output_text || "",
+    usage: extractUsage(interaction.usage),
   };
 }
 
@@ -97,7 +121,16 @@ function parseJsonResponse<T>(rawText: string | undefined, fallbackMsg: string):
     .replace(/^```\s*/i, "")
     .replace(/\s*```$/i, "")
     .trim();
-  return JSON.parse(cleaned) as T;
+  try {
+    return JSON.parse(cleaned) as T;
+  } catch {
+    const start = cleaned.indexOf("{");
+    const end = cleaned.lastIndexOf("}");
+    if (start >= 0 && end > start) {
+      return JSON.parse(cleaned.slice(start, end + 1)) as T;
+    }
+    throw new Error(fallbackMsg);
+  }
 }
 
 function extractUsage(usage: {
@@ -634,4 +667,361 @@ export async function runExploreListingAssist(params: {
       usage: fb.usage,
     };
   }
+}
+
+async function runStructuredJsonWithFallback<T>(params: {
+  prompt: string;
+  systemInstruction: string;
+  temperature?: number;
+  maxOutputTokens?: number;
+  inlineParts?: AiInlinePart[];
+}): Promise<{ data: T; usage: { inputTokens: number; outputTokens: number; totalTokens: number } }> {
+  const ai = getGeminiClient();
+  const maxOut = params.maxOutputTokens ?? 900;
+  const temp = params.temperature ?? 0.35;
+  try {
+    const interaction = await ai.interactions.create({
+      model: CERA_DEFAULT_GEMINI_MODEL,
+      input: buildInteractionsInput(params.prompt, params.inlineParts),
+      system_instruction: params.systemInstruction,
+      store: false,
+      generation_config: {
+        temperature: temp,
+        max_output_tokens: maxOut,
+      },
+      response_format: {
+        type: "text",
+        mime_type: "application/json",
+      },
+    });
+    if (interaction.status === "failed") {
+      throw new Error("Gemini structured request failed.");
+    }
+    return {
+      data: parseJsonResponse<T>(interaction.output_text, "Empty response from Gemini."),
+      usage: extractUsage(interaction.usage),
+    };
+  } catch (primaryErr) {
+    console.error("[CERA Gemini primary interactions error]", primaryErr);
+    const fb = await callGeminiFallbackJson({
+      prompt: params.prompt,
+      systemInstruction: params.systemInstruction,
+      temperature: temp,
+      maxOutputTokens: maxOut,
+      inlineParts: params.inlineParts,
+    });
+    return {
+      data: parseJsonResponse<T>(fb.text, "Empty response from Gemini."),
+      usage: fb.usage,
+    };
+  }
+}
+
+export async function runVoiceTranscription(params: {
+  audioBase64: string;
+  mimeType: string;
+}): Promise<{
+  transcript: string;
+  languageHint: string;
+  usage: { inputTokens: number; outputTokens: number; totalTokens: number };
+}> {
+  const ai = getGeminiClient();
+  const cleanMime = params.mimeType.split(";")[0].trim() || "audio/webm";
+  const interaction = await ai.interactions.create({
+    model: CERA_DEFAULT_GEMINI_MODEL,
+    input: [
+      {
+        type: "audio",
+        mime_type: cleanMime,
+        data: params.audioBase64,
+      },
+      {
+        type: "text",
+        text: 'Transcribe this spoken audio accurately (English, Hindi, or Hinglish using clean Latin/Devanagari script as spoken). Return JSON: {"transcript": string, "languageHint": string}.',
+      },
+    ],
+    store: false,
+    generation_config: {
+      max_output_tokens: 700,
+    },
+    response_format: {
+      type: "text",
+      mime_type: "application/json",
+    },
+  });
+  if (interaction.status === "failed") {
+    throw new Error("Could not transcribe audio.");
+  }
+  const parsed = parseJsonResponse<{ transcript: string; languageHint: string }>(
+    interaction.output_text,
+    "Could not transcribe audio."
+  );
+  return {
+    transcript: parsed.transcript || "",
+    languageHint: parsed.languageHint || "English / Hinglish",
+    usage: extractUsage(interaction.usage),
+  };
+}
+
+function isPrivateOrBlockedHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  if (
+    lower === "localhost" ||
+    lower === "127.0.0.1" ||
+    lower === "0.0.0.0" ||
+    lower === "::1" ||
+    lower.endsWith(".local") ||
+    lower.endsWith(".internal")
+  ) {
+    return true;
+  }
+  const ipv4 = lower.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (ipv4) {
+    const a = Number(ipv4[1]);
+    const b = Number(ipv4[2]);
+    if (
+      a === 10 ||
+      a === 127 ||
+      a === 0 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export async function fetchWebsiteSnippet(rawUrl: string): Promise<string> {
+  try {
+    const url = new URL(rawUrl.startsWith("http") ? rawUrl : `https://${rawUrl}`);
+    if ((url.protocol !== "http:" && url.protocol !== "https:") || isPrivateOrBlockedHost(url.hostname)) {
+      return "";
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7000);
+    const res = await fetch(url.toString(), {
+      signal: controller.signal,
+      headers: { "User-Agent": "CERA-Circle-Setup-Bot/1.0" },
+    });
+    clearTimeout(timer);
+    if (!res.ok) return "";
+    const html = await res.text();
+    const text = html
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    return text.slice(0, 3500);
+  } catch {
+    return "";
+  }
+}
+
+export interface PersonalOnboardingSynthesis {
+  profession: string;
+  experienceSummary: string;
+  bio: string;
+  workingStyle: string;
+  availabilityLabel: string;
+  pricingModel: string;
+  goalsSummary?: string;
+  skills: Array<{ name: string; proficiency: "expert" | "advanced" | "intermediate" }>;
+  suggestedTools: string[];
+  understandingBullets: string[];
+  clarificationQuestions: string[];
+}
+
+export async function runPersonalOnboardingSynthesis(params: {
+  name: string;
+  industries: string[];
+  roles: string[];
+  notes: string;
+  links: string[];
+  fileNames: string[];
+  extractedTexts?: string[];
+  inlineParts?: AiInlinePart[];
+  context: CeraPromptContext;
+}): Promise<{
+  synthesis: PersonalOnboardingSynthesis;
+  usage: { inputTokens: number; outputTokens: number; totalTokens: number };
+}> {
+  const prompt = [
+    `Analyze ALL provided user inputs (intro story/transcript, attached PDF/DOCX resumes, portfolio images, ZIP contents, and website excerpts) to build an accurate, personalized Professional DNA.`,
+    `If a resume PDF, document, or portfolio image is attached, extract concrete roles, years of experience, tools, achievements, skills, and specialty areas directly from those materials.`,
+    `Name: ${params.name}`,
+    `Industries: ${params.industries.join(", ") || "General"}`,
+    `Roles: ${params.roles.join(", ") || "Independent Professional"}`,
+    `User Story / Transcript:\n${params.notes.slice(0, 2400)}`,
+    params.links.length ? `Links: ${params.links.join(", ")}` : "",
+    params.fileNames.length ? `Uploaded Files: ${params.fileNames.join(", ")}` : "",
+    params.extractedTexts?.length
+      ? `Extracted Document & Website Contents:\n${params.extractedTexts.join("\n\n---\n").slice(0, 8000)}`
+      : "",
+    `Rules for enum fields: availabilityLabel MUST be one of "Full-time", "Part-time", "Project-based (~25 hrs/week)", or "Weekend / On-Call". pricingModel MUST be one of "Fixed Fee", "Per Project", or "Hourly".`,
+    `Return strict JSON ONLY matching:`,
+    `{"profession": string, "experienceSummary": string, "bio": string, "workingStyle": string, "availabilityLabel": string, "pricingModel": string, "goalsSummary": string, "skills": [{"name": string, "proficiency": "expert"|"advanced"|"intermediate"}], "suggestedTools": string[], "understandingBullets": string[], "clarificationQuestions": string[]}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const res = await runStructuredJsonWithFallback<PersonalOnboardingSynthesis>({
+    prompt,
+    systemInstruction: buildCeraSystemPrompt(params.context),
+    maxOutputTokens: 1100,
+    inlineParts: params.inlineParts,
+  });
+  return { synthesis: res.data, usage: res.usage };
+}
+
+export interface BusinessSetupSynthesis {
+  businessFocus: string;
+  positioning: string;
+  shortDescription: string;
+  operatingStyle: string;
+  serviceCategories: string[];
+  productLines: string[];
+  understandingBullets: string[];
+  clarificationQuestions: string[];
+  proposedDepartments: Array<{
+    name: string;
+    description: string;
+    roles: Array<{
+      title: string;
+      responsibilities: string;
+      skills: string[];
+    }>;
+  }>;
+}
+
+export async function runBusinessSetupSynthesis(params: {
+  businessName: string;
+  industry: string;
+  inputMode: string;
+  notes: string;
+  websiteText: string;
+  fileNames: string[];
+  extractedTexts?: string[];
+  inlineParts?: AiInlinePart[];
+  context: CeraPromptContext;
+}): Promise<{
+  synthesis: BusinessSetupSynthesis;
+  usage: { inputTokens: number; outputTokens: number; totalTokens: number };
+}> {
+  const prompt = [
+    `Analyze ALL provided company inputs (founder description, live website content, attached company decks/PDFs/DOCX/CSV/images) and build a complete Business DNA + proposed departments & roles.`,
+    `Company Name: ${params.businessName}`,
+    `Industry: ${params.industry}`,
+    `Intake Mode: ${params.inputMode}`,
+    params.notes ? `Founder Input / Transcript:\n${params.notes.slice(0, 2400)}` : "",
+    params.websiteText ? `Website Content Excerpt:\n${params.websiteText.slice(0, 3200)}` : "",
+    params.fileNames.length ? `Uploaded Docs/Images: ${params.fileNames.join(", ")}` : "",
+    params.extractedTexts?.length
+      ? `Extracted Company Document Contents:\n${params.extractedTexts.join("\n\n---\n").slice(0, 8000)}`
+      : "",
+    `Keep responses concise: 3-4 departments and 1-2 key roles per department so JSON stays compact and complete.`,
+    `Return strict JSON ONLY matching:`,
+    `{"businessFocus": string, "positioning": string, "shortDescription": string, "operatingStyle": string, "serviceCategories": string[], "productLines": string[], "understandingBullets": string[], "clarificationQuestions": string[], "proposedDepartments": [{"name": string, "description": string, "roles": [{"title": string, "responsibilities": string, "skills": string[]}]}]}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const res = await runStructuredJsonWithFallback<BusinessSetupSynthesis>({
+    prompt,
+    systemInstruction: buildCeraSystemPrompt(params.context),
+    maxOutputTokens: 2200,
+    inlineParts: params.inlineParts,
+  });
+  return { synthesis: res.data, usage: res.usage };
+}
+
+export async function runOpportunityOrBriefAi(params: {
+  mode: "evaluate_opportunity" | "draft_brief";
+  title: string;
+  clientName: string;
+  summaryOrTranscript: string;
+  attachments: string[];
+  context: CeraPromptContext;
+}): Promise<{
+  data: Record<string, unknown>;
+  usage: { inputTokens: number; outputTokens: number; totalTokens: number };
+}> {
+  const prompt =
+    params.mode === "evaluate_opportunity"
+      ? `Evaluate new client opportunity "${params.title}" for client "${params.clientName}". Details:\n${params.summaryOrTranscript.slice(0, 1800)}\nReturn strict JSON: {"probableScope": string[], "recommendation": string, "nextSteps": string[]}`
+      : `Convert this intake transcript, notes, and attachments into a structured Project Brief for "${params.title}" (Client: ${params.clientName}).\nInputs:\n${params.summaryOrTranscript.slice(0, 2400)}\nAttachments: ${params.attachments.join(", ") || "None"}\nReturn strict JSON: {"objective": string, "deliverables": string[], "audience": string, "venueNeeds": string, "constraints": string[], "timeline": [{"phase": string, "window": string}], "clarifications": [{"question": string, "answer": ""}]}`;
+
+  return runStructuredJsonWithFallback<Record<string, unknown>>({
+    prompt,
+    systemInstruction: buildCeraSystemPrompt(params.context),
+    maxOutputTokens: 900,
+  });
+}
+
+export async function runProjectPlanAndAllocationAi(params: {
+  projectName: string;
+  clientName: string;
+  objective: string;
+  deliverables: string[];
+  teamMembers: Array<{ name: string; title: string; department: string }>;
+  context: CeraPromptContext;
+}): Promise<{
+  data: {
+    phases: Array<{ code: string; name: string; window: string; status: string; taskCount: number; ownerCount: number }>;
+    workstreams: Array<{ name: string; subtitle: string; status: string; progressPercent: number }>;
+    tasks: Array<{
+      title: string;
+      workstream: string;
+      phaseName: string;
+      expectedResult: string;
+      deadline: string;
+      executionMethod: "do_myself" | "assign_team" | "use_tool" | "ask_cera" | "source_externally";
+      assignedToName: string;
+      fitScore: number;
+      deliverables: string[];
+    }>;
+  };
+  usage: { inputTokens: number; outputTokens: number; totalTokens: number };
+}> {
+  const teamText = params.teamMembers
+    .map((m) => `${m.name} (${m.title} • ${m.department})`)
+    .join("; ");
+  const prompt = [
+    `Generate a realistic multi-department Project Plan + AI Team Allocation for "${params.projectName}" (Client: ${params.clientName}).`,
+    `Objective: ${params.objective}`,
+    `Deliverables: ${params.deliverables.join(", ")}`,
+    teamText ? `Available Team: ${teamText}` : "Available Team: Project Owner (Coordinator)",
+    `Return strict JSON:`,
+    `{"phases": [{"code": "01", "name": string, "window": string, "status": "On Track"|"Upcoming", "taskCount": number, "ownerCount": number}], "workstreams": [{"name": string, "subtitle": string, "status": "On Track"|"In Progress", "progressPercent": number}], "tasks": [{"title": string, "workstream": string, "phaseName": string, "expectedResult": string, "deadline": string, "executionMethod": "do_myself"|"assign_team"|"use_tool"|"ask_cera"|"source_externally", "assignedToName": string, "fitScore": number, "deliverables": string[]}]}`,
+  ].join("\n");
+
+  return runStructuredJsonWithFallback({
+    prompt,
+    systemInstruction: buildCeraSystemPrompt(params.context),
+    maxOutputTokens: 1300,
+  });
+}
+
+export async function runIncidentOrClosureAi(params: {
+  mode: "incident" | "closure";
+  projectName: string;
+  clientName: string;
+  notes: string;
+  context: CeraPromptContext;
+}): Promise<{
+  data: Record<string, unknown>;
+  usage: { inputTokens: number; outputTokens: number; totalTokens: number };
+}> {
+  const prompt =
+    params.mode === "incident"
+      ? `On-ground event incident for "${params.projectName}" (${params.clientName}): ${params.notes.slice(0, 1400)}.\nReturn strict JSON: {"recommendations": [{"title": string, "detail": string}], "clientUpdateMessage": string, "urgentTaskTitle": string, "scheduledTime": string}`
+      : `Post-project review & CERA Master Insights for completed project "${params.projectName}" (${params.clientName}). Notes: ${params.notes.slice(0, 1600)}.\nReturn strict JSON: {"outcomes": string[], "wentWell": string[], "lessonsLearned": string[], "recommendations": string[], "workflowUpdates": string[], "nextActions": [{"label": string, "status": "done"|"next"}]}`;
+
+  return runStructuredJsonWithFallback<Record<string, unknown>>({
+    prompt,
+    systemInstruction: buildCeraSystemPrompt(params.context),
+    maxOutputTokens: 900,
+  });
 }

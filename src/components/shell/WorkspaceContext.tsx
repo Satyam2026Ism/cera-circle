@@ -22,7 +22,7 @@ export function useWorkspace(): WorkspaceContextValue {
 }
 
 function resolveTabFromPathname(pathname: string): PrimaryTab {
-  if (pathname.startsWith("/work")) return "work";
+  if (pathname === "/" || pathname.startsWith("/work")) return "work";
   if (pathname.startsWith("/cera")) return "cera";
   if (pathname.startsWith("/explore")) return "explore";
   if (pathname.startsWith("/me")) return "me";

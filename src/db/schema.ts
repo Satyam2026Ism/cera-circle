@@ -99,6 +99,14 @@ export const userProfiles = pgTable("user_profiles", {
   onboardingStep: integer("onboarding_step").notNull().default(1),
   onboardingCompleted: boolean("onboarding_completed").notNull().default(false),
   verificationStatus: text("verification_status").notNull().default("unverified"), // 'unverified' | 'pending' | 'verified'
+  professionalRoles: jsonb("professional_roles").$type<string[]>().notNull().default([]),
+  workingStyle: text("working_style").notNull().default(""),
+  availabilityLabel: text("availability_label").notNull().default(""),
+  pricingModel: text("pricing_model").notNull().default(""),
+  ecosystemPrefs: jsonb("ecosystem_prefs")
+    .$type<Record<string, boolean>>()
+    .notNull()
+    .default({ skills: true, communities: true, toolkit: true, workspace: true }),
   profileViews: integer("profile_views").notNull().default(0),
   connectionsCount: integer("connections_count").notNull().default(0),
   followingCount: integer("following_count").notNull().default(0),
@@ -269,6 +277,34 @@ export const businessPortfolioItems = pgTable("business_portfolio_items", {
   summary: text("summary").notNull().default(""),
   mediaUrl: text("media_url").notNull().default(""),
   storageFileId: text("storage_file_id"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const businessDepartments = pgTable("business_departments", {
+  id: text("id").primaryKey(),
+  businessId: text("business_id")
+    .notNull()
+    .references(() => businesses.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  description: text("description").notNull().default(""),
+  bannerUrl: text("banner_url").notNull().default(""),
+  sortOrder: integer("sort_order").notNull().default(0),
+  isApproved: boolean("is_approved").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const businessRoles = pgTable("business_roles", {
+  id: text("id").primaryKey(),
+  businessId: text("business_id")
+    .notNull()
+    .references(() => businesses.id, { onDelete: "cascade" }),
+  departmentId: text("department_id")
+    .notNull()
+    .references(() => businessDepartments.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  responsibilities: text("responsibilities").notNull().default(""),
+  skillsJson: jsonb("skills_json").$type<string[]>().notNull().default([]),
+  assignedMemberId: text("assigned_member_id"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -469,13 +505,31 @@ export const workTasks = pgTable("work_tasks", {
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
   businessId: text("business_id"),
+  projectId: text("project_id"),
+  workstream: text("workstream").notNull().default("General"),
+  phaseName: text("phase_name").notNull().default(""),
   title: text("title").notNull(),
+  description: text("description").notNull().default(""),
   expectedResult: text("expected_result").notNull().default(""),
   deadline: text("deadline").notNull().default(""),
   executionMethod: text("execution_method").notNull().default("do_myself"), // 'do_myself' | 'assign_team' | 'use_tool' | 'ask_cera' | 'source_externally'
   status: text("status").notNull().default("today"), // 'today' | 'upcoming' | 'overdue' | 'completed'
   approvalStatus: text("approval_status").notNull().default("none"), // 'none' | 'pending_approval' | 'approved' | 'rejected'
   projectName: text("project_name").notNull().default("General"),
+  deliverablesJson: jsonb("deliverables_json")
+    .$type<Array<{ id: string; label: string; done: boolean }>>()
+    .notNull()
+    .default([]),
+  attachmentsJson: jsonb("attachments_json")
+    .$type<Array<{ id: string; name: string; url: string; mimeType?: string }>>()
+    .notNull()
+    .default([]),
+  assignedToName: text("assigned_to_name").notNull().default(""),
+  fitScore: integer("fit_score").notNull().default(0),
+  submissionStage: text("submission_stage").notNull().default("work_in_progress"), // 'work_in_progress' | 'internal_review' | 'sent_to_client' | 'approved' | 'changes_requested'
+  scheduledTime: text("scheduled_time").notNull().default(""),
+  isUrgent: boolean("is_urgent").notNull().default(false),
+  isOnGround: boolean("is_on_ground").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -612,4 +666,310 @@ export const integrationExecutionLogs = pgTable("integration_execution_logs", {
   executedById: text("executed_by_id").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// ============================================================
+// 9. End-to-End Business Execution (Opportunities -> Briefs -> Projects -> Sourcing -> Closure)
+// ============================================================
+
+export const workOpportunities = pgTable("work_opportunities", {
+  id: text("id").primaryKey(),
+  contextType: text("context_type").notNull().default("personal"),
+  ownerUserId: text("owner_user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  businessId: text("business_id"),
+  clientName: text("client_name").notNull(),
+  title: text("title").notNull(),
+  eventType: text("event_type").notNull().default("Corporate Event"),
+  tentativeDate: text("tentative_date").notNull().default(""),
+  location: text("location").notNull().default(""),
+  summary: text("summary").notNull().default(""),
+  deliverablesJson: jsonb("deliverables_json").$type<string[]>().notNull().default([]),
+  internalOwnerName: text("internal_owner_name").notNull().default(""),
+  aiEvaluationJson: jsonb("ai_evaluation_json")
+    .$type<{
+      probableScope: string[];
+      recommendation: string;
+      nextSteps: string[];
+    } | null>()
+    .default(null),
+  status: text("status").notNull().default("new"), // 'new' | 'intake' | 'briefed' | 'converted' | 'archived'
+  isSampleDemo: boolean("is_sample_demo").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const projectBriefs = pgTable("project_briefs", {
+  id: text("id").primaryKey(),
+  contextType: text("context_type").notNull().default("personal"),
+  ownerUserId: text("owner_user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  businessId: text("business_id"),
+  opportunityId: text("opportunity_id"),
+  title: text("title").notNull(),
+  clientName: text("client_name").notNull().default(""),
+  objective: text("objective").notNull().default(""),
+  deliverablesJson: jsonb("deliverables_json").$type<string[]>().notNull().default([]),
+  audience: text("audience").notNull().default(""),
+  venueNeeds: text("venue_needs").notNull().default(""),
+  constraintsJson: jsonb("constraints_json").$type<string[]>().notNull().default([]),
+  timelineJson: jsonb("timeline_json")
+    .$type<Array<{ phase: string; window: string }>>()
+    .notNull()
+    .default([]),
+  stakeholdersJson: jsonb("stakeholders_json")
+    .$type<Array<{ side: string; summary: string }>>()
+    .notNull()
+    .default([]),
+  rawInputsJson: jsonb("raw_inputs_json")
+    .$type<{
+      callTranscript?: string;
+      callDuration?: string;
+      notes?: string;
+      attachments?: Array<{ name: string; size?: string; url?: string }>;
+    }>()
+    .notNull()
+    .default({}),
+  clarificationsJson: jsonb("clarifications_json")
+    .$type<Array<{ question: string; answer: string }>>()
+    .notNull()
+    .default([]),
+  versionLabel: text("version_label").notNull().default("v1.0"),
+  status: text("status").notNull().default("draft"), // 'draft' | 'review' | 'approved'
+  isSampleDemo: boolean("is_sample_demo").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const workProjects = pgTable("work_projects", {
+  id: text("id").primaryKey(),
+  contextType: text("context_type").notNull().default("personal"),
+  ownerUserId: text("owner_user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  businessId: text("business_id"),
+  briefId: text("brief_id"),
+  name: text("name").notNull(),
+  clientName: text("client_name").notNull().default(""),
+  ownerName: text("owner_name").notNull().default(""),
+  teamLabel: text("team_label").notNull().default(""),
+  timelineLabel: text("timeline_label").notNull().default(""),
+  location: text("location").notNull().default(""),
+  healthStatus: text("health_status").notNull().default("on_track"), // 'on_track' | 'at_risk' | 'delayed' | 'completed'
+  progressPercent: integer("progress_percent").notNull().default(0),
+  phasesJson: jsonb("phases_json")
+    .$type<
+      Array<{
+        code: string;
+        name: string;
+        window: string;
+        status: string;
+        taskCount: number;
+        ownerCount: number;
+      }>
+    >()
+    .notNull()
+    .default([]),
+  workstreamsJson: jsonb("workstreams_json")
+    .$type<
+      Array<{
+        name: string;
+        subtitle: string;
+        status: string;
+        progressPercent: number;
+      }>
+    >()
+    .notNull()
+    .default([]),
+  executionMode: text("execution_mode").notNull().default("plan"), // 'plan' | 'live_ops' | 'closed'
+  clientPortalToken: text("client_portal_token").notNull(),
+  vendorPortalToken: text("vendor_portal_token").notNull(),
+  liveOpsUpdatesJson: jsonb("live_ops_updates_json")
+    .$type<
+      Array<{
+        id: string;
+        message: string;
+        timestamp: string;
+        visibleToClient: boolean;
+        kind: string;
+      }>
+    >()
+    .notNull()
+    .default([]),
+  isSampleDemo: boolean("is_sample_demo").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const taskSubmissions = pgTable("task_submissions", {
+  id: text("id").primaryKey(),
+  projectId: text("project_id")
+    .notNull()
+    .references(() => workProjects.id, { onDelete: "cascade" }),
+  taskId: text("task_id")
+    .notNull()
+    .references(() => workTasks.id, { onDelete: "cascade" }),
+  authorName: text("author_name").notNull(),
+  authorRole: text("author_role").notNull().default("coordinator"), // 'coordinator' | 'internal' | 'client' | 'vendor'
+  stage: text("stage").notNull().default("submission"), // 'submission' | 'internal_review' | 'sent_to_client' | 'client_approved' | 'changes_requested' | 'vendor_update'
+  title: text("title").notNull().default(""),
+  comment: text("comment").notNull().default(""),
+  conceptBoardsJson: jsonb("concept_boards_json")
+    .$type<Array<{ id: string; label: string; imageUrl: string; caption: string }>>()
+    .notNull()
+    .default([]),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const vendorRfqs = pgTable("vendor_rfqs", {
+  id: text("id").primaryKey(),
+  contextType: text("context_type").notNull().default("personal"),
+  ownerUserId: text("owner_user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  businessId: text("business_id"),
+  projectId: text("project_id"),
+  title: text("title").notNull(),
+  clientLabel: text("client_label").notNull().default(""),
+  requirementsJson: jsonb("requirements_json").$type<string[]>().notNull().default([]),
+  eventDates: text("event_dates").notNull().default(""),
+  venue: text("venue").notNull().default(""),
+  estimatedPax: text("estimated_pax").notNull().default(""),
+  status: text("status").notNull().default("sourcing"), // 'sourcing' | 'comparing' | 'awarded'
+  isSampleDemo: boolean("is_sample_demo").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const vendorQuotations = pgTable("vendor_quotations", {
+  id: text("id").primaryKey(),
+  rfqId: text("rfq_id")
+    .notNull()
+    .references(() => vendorRfqs.id, { onDelete: "cascade" }),
+  vendorName: text("vendor_name").notNull(),
+  rating: text("rating").notNull().default("4.8"),
+  reviewsCount: integer("reviews_count").notNull().default(40),
+  verifiedSample: boolean("verified_sample").notNull().default(true),
+  totalQuoteLabel: text("total_quote_label").notNull().default(""),
+  totalQuoteNumeric: integer("total_quote_numeric").notNull().default(0),
+  scopeCoverage: text("scope_coverage").notNull().default(""),
+  deliveryTimeline: text("delivery_timeline").notNull().default(""),
+  commercialTerms: text("commercial_terms").notNull().default(""),
+  warrantySupport: text("warranty_support").notNull().default("Event Period"),
+  isShortlisted: boolean("is_shortlisted").notNull().default(true),
+  isSelected: boolean("is_selected").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const workOrders = pgTable("work_orders", {
+  id: text("id").primaryKey(),
+  rfqId: text("rfq_id"),
+  projectId: text("project_id"),
+  quotationId: text("quotation_id"),
+  orderNumber: text("order_number").notNull(),
+  vendorName: text("vendor_name").notNull(),
+  scopeSummary: text("scope_summary").notNull().default(""),
+  amountLabel: text("amount_label").notNull().default(""),
+  deliveryDeadline: text("delivery_deadline").notNull().default(""),
+  status: text("status").notNull().default("issued"), // 'issued' | 'in_progress' | 'deliverables_uploaded' | 'closed'
+  vendorProgressNotes: text("vendor_progress_notes").notNull().default(""),
+  vendorUploadsJson: jsonb("vendor_uploads_json")
+    .$type<Array<{ id: string; name: string; url: string; uploadedAt: string }>>()
+    .notNull()
+    .default([]),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const projectClosures = pgTable("project_closures", {
+  id: text("id").primaryKey(),
+  projectId: text("project_id")
+    .notNull()
+    .references(() => workProjects.id, { onDelete: "cascade" }),
+  deliverablesChecklistJson: jsonb("deliverables_checklist_json")
+    .$type<Array<{ label: string; done: boolean }>>()
+    .notNull()
+    .default([]),
+  pendingConfirmationsJson: jsonb("pending_confirmations_json")
+    .$type<Array<{ label: string; status: string }>>()
+    .notNull()
+    .default([]),
+  vendorClosureJson: jsonb("vendor_closure_json")
+    .$type<Array<{ label: string; done: boolean }>>()
+    .notNull()
+    .default([]),
+  clientSignOffStatus: text("client_sign_off_status").notNull().default("awaiting"), // 'awaiting' | 'signed_off'
+  outcomesJson: jsonb("outcomes_json").$type<string[]>().notNull().default([]),
+  wentWellJson: jsonb("went_well_json").$type<string[]>().notNull().default([]),
+  lessonsLearnedJson: jsonb("lessons_learned_json").$type<string[]>().notNull().default([]),
+  teamFeedbackQuote: text("team_feedback_quote").notNull().default(""),
+  recommendationsJson: jsonb("recommendations_json").$type<string[]>().notNull().default([]),
+  workflowUpdatesJson: jsonb("workflow_updates_json").$type<string[]>().notNull().default([]),
+  nextActionsJson: jsonb("next_actions_json")
+    .$type<Array<{ label: string; status: "done" | "next" }>>()
+    .notNull()
+    .default([]),
+  closedAt: timestamp("closed_at"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// ============================================================
+// 10. Real Circle Feed, Comments & Networking (Execution V09 + Individual V07)
+// ============================================================
+
+export const circlePosts = pgTable("circle_posts", {
+  id: text("id").primaryKey(),
+  contextType: text("context_type").notNull().default("personal"),
+  authorUserId: text("author_user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  businessId: text("business_id"),
+  authorName: text("author_name").notNull(),
+  authorHandle: text("author_handle").notNull().default(""),
+  authorRoleLabel: text("author_role_label").notNull().default(""),
+  authorAvatarUrl: text("author_avatar_url").notNull().default(""),
+  isVerifiedAuthor: boolean("is_verified_author").notNull().default(false),
+  category: text("category").notNull().default("Events"), // 'Industry' | 'Ideas' | 'Opportunities' | 'Events'
+  tag: text("tag").notNull().default("Highlight"),
+  title: text("title").notNull(),
+  content: text("content").notNull(),
+  hashtagsJson: jsonb("hashtags_json").$type<string[]>().notNull().default([]),
+  mediaJson: jsonb("media_json")
+    .$type<Array<{ id: string; url: string; caption?: string }>>()
+    .notNull()
+    .default([]),
+  linkedProjectId: text("linked_project_id"),
+  likedByUserIds: jsonb("liked_by_user_ids").$type<string[]>().notNull().default([]),
+  likesCount: integer("likes_count").notNull().default(0),
+  commentsCount: integer("comments_count").notNull().default(0),
+  sharesCount: integer("shares_count").notNull().default(0),
+  isSampleDemo: boolean("is_sample_demo").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const circleComments = pgTable("circle_comments", {
+  id: text("id").primaryKey(),
+  postId: text("post_id")
+    .notNull()
+    .references(() => circlePosts.id, { onDelete: "cascade" }),
+  parentCommentId: text("parent_comment_id"),
+  authorUserId: text("author_user_id").notNull(),
+  authorName: text("author_name").notNull(),
+  authorRoleLabel: text("author_role_label").notNull().default(""),
+  content: text("content").notNull(),
+  likesCount: integer("likes_count").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const circleConnections = pgTable("circle_connections", {
+  id: text("id").primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  targetKey: text("target_key").notNull(),
+  targetType: text("target_type").notNull().default("person"), // 'person' | 'community' | 'opportunity'
+  targetName: text("target_name").notNull(),
+  targetSubtitle: text("target_subtitle").notNull().default(""),
+  status: text("status").notNull().default("connected"), // 'connected' | 'joined' | 'saved'
+  createdAt: timestamp("created_at").notNull().defaultNow(),
 });

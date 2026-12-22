@@ -473,6 +473,36 @@ export function ShareChannelBar({
   );
 }
 
+export function CheckCircleToggle({
+  checked,
+  className,
+}: {
+  checked: boolean;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        "w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-all duration-200 active:scale-90",
+        checked
+          ? "bg-emerald-500 border-emerald-400 text-white shadow-[0_0_12px_rgba(16,185,129,0.5)] scale-105"
+          : "border-[var(--cera-border-strong)] bg-[var(--cera-input-bg)] text-[var(--cera-orange-text)] group-hover:border-[#FF6B00] group-hover:bg-[#FF6B00]/12",
+        className
+      )}
+    >
+      <Check
+        strokeWidth={3}
+        className={cn(
+          "w-3 h-3 transition-all duration-200",
+          checked
+            ? "opacity-100 scale-100"
+            : "opacity-0 scale-50 group-hover:opacity-65 group-hover:scale-90"
+        )}
+      />
+    </span>
+  );
+}
+
 export function ToastBanner({
   message,
   onClear,

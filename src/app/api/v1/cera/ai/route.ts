@@ -16,13 +16,21 @@ import { CERA_STARTER_GOALS } from "@/lib/constants";
 import { newId } from "@/lib/utils";
 import {
   CERA_DEFAULT_GEMINI_MODEL,
+  fetchWebsiteSnippet,
   isGeminiConfigured,
   runAiDraftFill,
   runAskCera,
+  runBusinessSetupSynthesis,
   runExploreListingAssist,
+  runIncidentOrClosureAi,
+  runOpportunityOrBriefAi,
+  runPersonalOnboardingSynthesis,
+  runProjectPlanAndAllocationAi,
+  runVoiceTranscription,
   runWorkTaskAiPlan,
   type CeraPromptContext,
 } from "@/lib/ai/gemini";
+import { extractAuthorizedIntakeContext } from "@/lib/ai/file-intake";
 
 export const maxDuration = 60;
 
@@ -57,6 +65,92 @@ const AiRequestSchema = z.discriminatedUnion("action", [
     serviceArea: z.string().max(120).default("India"),
     hint: z.string().max(400).default(""),
   }),
+  z.object({
+    action: z.literal("transcribe_audio"),
+    audioBase64: z.string().min(20).max(5_000_000),
+    mimeType: z.string().max(80).default("audio/webm"),
+  }),
+  z.object({
+    action: z.literal("personal_setup_synthesize"),
+    name: z.string().max(120).default(""),
+    industries: z.array(z.string()).default([]),
+    roles: z.array(z.string()).default([]),
+    notes: z.string().min(3).max(3000),
+    links: z.array(z.string()).default([]),
+    fileNames: z.array(z.string()).default([]),
+    files: z
+      .array(
+        z.object({
+          name: z.string().max(200),
+          storageKey: z.string().max(400),
+          mimeType: z.string().max(120).default("application/octet-stream"),
+          bucketType: z.enum(["private", "public"]).default("private"),
+        })
+      )
+      .max(6)
+      .default([]),
+  }),
+  z.object({
+    action: z.literal("business_setup_synthesize"),
+    businessName: z.string().min(1).max(140),
+    industry: z.string().max(120).default("Events & Experiences"),
+    inputMode: z.string().max(60).default("chat"),
+    notes: z.string().max(3000).default(""),
+    websiteUrl: z.string().max(300).default(""),
+    fileNames: z.array(z.string()).default([]),
+    files: z
+      .array(
+        z.object({
+          name: z.string().max(200),
+          storageKey: z.string().max(400),
+          mimeType: z.string().max(120).default("application/octet-stream"),
+          bucketType: z.enum(["private", "public"]).default("private"),
+        })
+      )
+      .max(6)
+      .default([]),
+  }),
+  z.object({
+    action: z.literal("evaluate_opportunity"),
+    title: z.string().min(2).max(160),
+    clientName: z.string().min(1).max(120),
+    summary: z.string().min(3).max(2400),
+  }),
+  z.object({
+    action: z.literal("draft_brief_ai"),
+    title: z.string().min(2).max(160),
+    clientName: z.string().min(1).max(120),
+    transcript: z.string().min(3).max(3000),
+    attachments: z.array(z.string()).default([]),
+  }),
+  z.object({
+    action: z.literal("plan_project_ai"),
+    projectName: z.string().min(2).max(160),
+    clientName: z.string().max(120).default(""),
+    objective: z.string().min(3).max(1200),
+    deliverables: z.array(z.string()).default([]),
+    teamMembers: z
+      .array(
+        z.object({
+          name: z.string(),
+          title: z.string().default("Member"),
+          department: z.string().default("General"),
+        })
+      )
+      .default([]),
+  }),
+  z.object({
+    action: z.literal("incident_assist_ai"),
+    projectName: z.string().min(1).max(160),
+    clientName: z.string().max(120).default(""),
+    incidentNote: z.string().min(3).max(1600),
+  }),
+  z.object({
+    action: z.literal("closure_insights_ai"),
+    projectName: z.string().min(1).max(160),
+    clientName: z.string().max(120).default(""),
+    outcomesSummary: z.string().min(3).max(1800),
+  }),
 ]);
 
 const CREDIT_COSTS = {
@@ -64,6 +158,14 @@ const CREDIT_COSTS = {
   draft_fill: 8,
   plan_task: 6,
   listing_assist: 4,
+  transcribe_audio: 3,
+  personal_setup_synthesize: 4,
+  business_setup_synthesize: 5,
+  evaluate_opportunity: 4,
+  draft_brief_ai: 5,
+  plan_project_ai: 6,
+  incident_assist_ai: 4,
+  closure_insights_ai: 5,
 } as const;
 
 async function loadScopedPromptContext(
@@ -285,6 +387,128 @@ export async function POST(req: NextRequest) {
       totalTokens = result.usage.totalTokens;
       payload = { ok: true, result };
       txDesc = `Explore Listing Assist (${totalTokens} tokens)`;
+    } else if (d.action === "transcribe_audio") {
+      const result = await runVoiceTranscription({
+        audioBase64: d.audioBase64,
+        mimeType: d.mimeType,
+      });
+      totalTokens = result.usage.totalTokens;
+      payload = { ok: true, result };
+      txDesc = `Voice Transcription (${totalTokens} tokens)`;
+    } else if (d.action === "personal_setup_synthesize") {
+      const intake = await extractAuthorizedIntakeContext({
+        userId: ctx.user.id,
+        files: d.files,
+        links: d.links,
+      });
+      const result = await runPersonalOnboardingSynthesis({
+        name: d.name || ctx.user.name,
+        industries: d.industries,
+        roles: d.roles,
+        notes: d.notes,
+        links: d.links,
+        fileNames: d.fileNames.length ? d.fileNames : d.files.map((f) => f.name),
+        extractedTexts: intake.extractedTexts,
+        inlineParts: intake.inlineParts,
+        context: promptContext,
+      });
+      totalTokens = result.usage.totalTokens;
+      payload = {
+        ok: true,
+        result: result.synthesis,
+        filesAnalyzed: intake.filesAnalyzed,
+        linksFetched: intake.linksFetched,
+        analyzedSummary: intake.analyzedSummary,
+        usage: result.usage,
+      };
+      txDesc = `Personal Setup DNA (${totalTokens} tokens)`;
+    } else if (d.action === "business_setup_synthesize") {
+      const [websiteText, intake] = await Promise.all([
+        d.websiteUrl.trim() ? fetchWebsiteSnippet(d.websiteUrl.trim()) : Promise.resolve(""),
+        extractAuthorizedIntakeContext({
+          userId: ctx.user.id,
+          files: d.files,
+        }),
+      ]);
+      const result = await runBusinessSetupSynthesis({
+        businessName: d.businessName,
+        industry: d.industry,
+        inputMode: d.inputMode,
+        notes: d.notes,
+        websiteText,
+        fileNames: d.fileNames.length ? d.fileNames : d.files.map((f) => f.name),
+        extractedTexts: intake.extractedTexts,
+        inlineParts: intake.inlineParts,
+        context: promptContext,
+      });
+      totalTokens = result.usage.totalTokens;
+      payload = {
+        ok: true,
+        result: result.synthesis,
+        websiteFetched: Boolean(websiteText),
+        filesAnalyzed: intake.filesAnalyzed,
+        analyzedSummary: intake.analyzedSummary,
+        usage: result.usage,
+      };
+      txDesc = `Business Setup DNA (${totalTokens} tokens)`;
+    } else if (d.action === "evaluate_opportunity") {
+      const result = await runOpportunityOrBriefAi({
+        mode: "evaluate_opportunity",
+        title: d.title,
+        clientName: d.clientName,
+        summaryOrTranscript: d.summary,
+        attachments: [],
+        context: promptContext,
+      });
+      totalTokens = result.usage.totalTokens;
+      payload = { ok: true, result: result.data, usage: result.usage };
+      txDesc = `Opportunity Evaluation (${totalTokens} tokens)`;
+    } else if (d.action === "draft_brief_ai") {
+      const result = await runOpportunityOrBriefAi({
+        mode: "draft_brief",
+        title: d.title,
+        clientName: d.clientName,
+        summaryOrTranscript: d.transcript,
+        attachments: d.attachments,
+        context: promptContext,
+      });
+      totalTokens = result.usage.totalTokens;
+      payload = { ok: true, result: result.data, usage: result.usage };
+      txDesc = `Project Brief Intake AI (${totalTokens} tokens)`;
+    } else if (d.action === "plan_project_ai") {
+      const result = await runProjectPlanAndAllocationAi({
+        projectName: d.projectName,
+        clientName: d.clientName,
+        objective: d.objective,
+        deliverables: d.deliverables,
+        teamMembers: d.teamMembers,
+        context: promptContext,
+      });
+      totalTokens = result.usage.totalTokens;
+      payload = { ok: true, result: result.data, usage: result.usage };
+      txDesc = `Project Plan & Fit Allocation (${totalTokens} tokens)`;
+    } else if (d.action === "incident_assist_ai") {
+      const result = await runIncidentOrClosureAi({
+        mode: "incident",
+        projectName: d.projectName,
+        clientName: d.clientName,
+        notes: d.incidentNote,
+        context: promptContext,
+      });
+      totalTokens = result.usage.totalTokens;
+      payload = { ok: true, result: result.data, usage: result.usage };
+      txDesc = `Live Event CERA Assist (${totalTokens} tokens)`;
+    } else if (d.action === "closure_insights_ai") {
+      const result = await runIncidentOrClosureAi({
+        mode: "closure",
+        projectName: d.projectName,
+        clientName: d.clientName,
+        notes: d.outcomesSummary,
+        context: promptContext,
+      });
+      totalTokens = result.usage.totalTokens;
+      payload = { ok: true, result: result.data, usage: result.usage };
+      txDesc = `Project Closure CERA Insights (${totalTokens} tokens)`;
     } else {
       const [task] = await db
         .select()

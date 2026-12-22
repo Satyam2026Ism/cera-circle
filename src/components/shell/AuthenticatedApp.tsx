@@ -44,7 +44,7 @@ export function AuthenticatedApp({
 
   return (
     <AppShell data={data} activeTab={activeTab} onRefresh={refresh}>
-      {activeTab === "circle" && <CircleTab data={data} />}
+      {activeTab === "circle" && <CircleTab data={data} onRefresh={refresh} />}
       {activeTab === "work" && <WorkTab data={data} onRefresh={refresh} />}
       {activeTab === "cera" && <CeraTab data={data} onRefresh={refresh} />}
       {activeTab === "explore" && (

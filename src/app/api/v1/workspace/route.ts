@@ -24,6 +24,17 @@ const WorkspaceActionSchema = z.discriminatedUnion("action", [
       .enum(["do_myself", "assign_team", "use_tool", "ask_cera", "source_externally"])
       .default("do_myself"),
     projectName: z.string().max(100).default("General"),
+    projectId: z.string().nullable().optional(),
+    workstream: z.string().max(80).default("General"),
+    phaseName: z.string().max(80).default(""),
+    description: z.string().max(1000).default(""),
+    assignedToName: z.string().max(100).default(""),
+    scheduledTime: z.string().max(40).default(""),
+    isUrgent: z.boolean().default(false),
+    isOnGround: z.boolean().default(false),
+    deliverablesJson: z
+      .array(z.object({ id: z.string(), label: z.string(), done: z.boolean() }))
+      .default([]),
   }),
   z.object({
     action: z.literal("create_tasks_batch"),
@@ -37,10 +48,16 @@ const WorkspaceActionSchema = z.discriminatedUnion("action", [
             .enum(["do_myself", "assign_team", "use_tool", "ask_cera", "source_externally"])
             .default("do_myself"),
           projectName: z.string().max(100).default("General"),
+          projectId: z.string().nullable().optional(),
+          workstream: z.string().max(80).default("General"),
+          phaseName: z.string().max(80).default(""),
+          assignedToName: z.string().max(100).default(""),
+          fitScore: z.number().int().min(0).max(100).default(0),
+          deliverables: z.array(z.string()).default([]),
         })
       )
       .min(1)
-      .max(6),
+      .max(12),
   }),
   z.object({
     action: z.literal("update_task"),
@@ -48,6 +65,26 @@ const WorkspaceActionSchema = z.discriminatedUnion("action", [
     status: z.enum(["today", "upcoming", "overdue", "completed"]).optional(),
     executionMethod: z
       .enum(["do_myself", "assign_team", "use_tool", "ask_cera", "source_externally"])
+      .optional(),
+    assignedToName: z.string().max(100).optional(),
+    submissionStage: z
+      .enum(["work_in_progress", "internal_review", "sent_to_client", "approved", "changes_requested"])
+      .optional(),
+    isUrgent: z.boolean().optional(),
+    isOnGround: z.boolean().optional(),
+    scheduledTime: z.string().max(40).optional(),
+    deliverablesJson: z
+      .array(z.object({ id: z.string(), label: z.string(), done: z.boolean() }))
+      .optional(),
+    attachmentsJson: z
+      .array(
+        z.object({
+          id: z.string(),
+          name: z.string(),
+          url: z.string(),
+          mimeType: z.string().optional(),
+        })
+      )
       .optional(),
   }),
   z.object({
@@ -245,11 +282,20 @@ export async function POST(req: NextRequest) {
         contextType: ctx.activeContextType,
         ownerUserId: uid,
         businessId: ctx.activeBusinessId,
+        projectId: d.projectId || null,
+        workstream: d.workstream,
+        phaseName: d.phaseName,
         title: d.title.trim(),
+        description: d.description.trim(),
         expectedResult: d.expectedResult.trim(),
         deadline: d.deadline.trim(),
         executionMethod: d.executionMethod,
         projectName: d.projectName.trim() || "General",
+        assignedToName: d.assignedToName.trim(),
+        scheduledTime: d.scheduledTime.trim(),
+        isUrgent: d.isUrgent,
+        isOnGround: d.isOnGround,
+        deliverablesJson: d.deliverablesJson,
         status: "today",
       });
       return NextResponse.json({ ok: true, id });
@@ -266,11 +312,21 @@ export async function POST(req: NextRequest) {
         contextType: ctx.activeContextType,
         ownerUserId: uid,
         businessId: ctx.activeBusinessId,
+        projectId: t.projectId || null,
+        workstream: t.workstream,
+        phaseName: t.phaseName,
         title: t.title.trim(),
         expectedResult: t.expectedResult.trim(),
         deadline: t.deadline.trim() || "Soon",
         executionMethod: t.executionMethod,
         projectName: t.projectName.trim() || "General",
+        assignedToName: t.assignedToName.trim(),
+        fitScore: t.fitScore,
+        deliverablesJson: t.deliverables.map((lbl, idx) => ({
+          id: `del_${Date.now()}_${idx}`,
+          label: lbl,
+          done: false,
+        })),
         status: "today",
       }));
       await db.insert(workTasks).values(rows);
@@ -301,6 +357,13 @@ export async function POST(req: NextRequest) {
         .set({
           ...(d.status ? { status: d.status } : {}),
           ...(d.executionMethod ? { executionMethod: d.executionMethod } : {}),
+          ...(d.assignedToName !== undefined ? { assignedToName: d.assignedToName } : {}),
+          ...(d.submissionStage ? { submissionStage: d.submissionStage } : {}),
+          ...(d.isUrgent !== undefined ? { isUrgent: d.isUrgent } : {}),
+          ...(d.isOnGround !== undefined ? { isOnGround: d.isOnGround } : {}),
+          ...(d.scheduledTime !== undefined ? { scheduledTime: d.scheduledTime } : {}),
+          ...(d.deliverablesJson !== undefined ? { deliverablesJson: d.deliverablesJson } : {}),
+          ...(d.attachmentsJson !== undefined ? { attachmentsJson: d.attachmentsJson } : {}),
         })
         .where(eq(workTasks.id, d.id));
       return NextResponse.json({ ok: true });

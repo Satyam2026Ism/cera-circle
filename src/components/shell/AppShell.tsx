@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
-  Briefcase,
   Building2,
   Calendar,
   Compass,
@@ -13,6 +12,7 @@ import {
   MessageSquare,
   Search,
   User,
+  Users,
   Check,
   ChevronDown,
   LogOut,
@@ -127,8 +127,8 @@ export function AppShell({
     href: string;
     icon: React.ComponentType<{ className?: string }>;
   }> = [
-    { id: "circle", label: "Circle", href: "/circle", icon: Home },
-    { id: "work", label: "Work", href: "/work", icon: Briefcase },
+    { id: "work", label: "Home", href: "/work", icon: Home },
+    { id: "circle", label: "Community", href: "/circle", icon: Users },
     { id: "cera", label: "CERA", href: "/cera", icon: User },
     { id: "explore", label: "Explore", href: "/explore", icon: Compass },
     { id: "me", label: "Me", href: "/me", icon: User },
@@ -139,7 +139,7 @@ export function AppShell({
       {/* Desktop Left Sidebar Rail (Theme-Adaptive) */}
       <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 border-r border-[var(--cera-border)] bg-[var(--cera-sidebar-bg)] px-4 py-5 z-30">
         <div className="flex items-center justify-between px-2 mb-5">
-          <Link href="/circle" className="hover:opacity-90 transition-opacity">
+          <Link href="/work" className="hover:opacity-90 transition-opacity">
             <CeraWordmark />
           </Link>
           <StatusBadge
@@ -181,7 +181,7 @@ export function AppShell({
           {navItems.map((item) => {
             const active =
               activeTab === item.id ||
-              (item.id === "circle" && pathname === "/");
+              (item.id === "work" && pathname === "/");
             const Icon = item.icon;
             return (
               <Link
@@ -254,7 +254,7 @@ export function AppShell({
 
             <span className="md:hidden h-4 w-px bg-[var(--cera-border)]" />
 
-            <Link href="/circle" className="md:hidden">
+            <Link href="/work" className="md:hidden">
               <CeraWordmark compact />
             </Link>
 
@@ -346,7 +346,7 @@ export function AppShell({
           {navItems.map((item) => {
             const active =
               activeTab === item.id ||
-              (item.id === "circle" && pathname === "/");
+              (item.id === "work" && pathname === "/");
             const Icon = item.icon;
 
             if (item.id === "cera") {
