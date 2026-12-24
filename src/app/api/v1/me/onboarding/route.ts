@@ -14,37 +14,59 @@ import {
 import { getAuthenticatedContext } from "@/lib/session";
 import { newId } from "@/lib/utils";
 
+const trimmedMax = (max: number) =>
+  z.string().transform((s) => s.trim().slice(0, max));
+
+function normalizeProficiency(val: unknown): "expert" | "advanced" | "intermediate" {
+  const v = String(val ?? "").trim().toLowerCase();
+  if (v.includes("expert") || v.includes("senior") || v.includes("lead")) return "expert";
+  if (v.includes("inter") || v.includes("begin") || v.includes("basic") || v.includes("junior")) {
+    return "intermediate";
+  }
+  return "advanced";
+}
+
 const OnboardingSchema = z.object({
-  selectedIndustries: z.array(z.string()).optional(),
-  professionalRoles: z.array(z.string()).optional(),
-  whatBringsYouHere: z.array(z.string()).optional(),
-  fullName: z.string().min(1).max(120).optional(),
-  designation: z.string().max(120).optional(),
-  location: z.string().max(120).optional(),
-  phone: z.string().max(40).optional(),
-  bio: z.string().max(800).optional(),
-  ambitions: z.string().max(500).optional(),
-  workingStyle: z.string().max(120).optional(),
-  availabilityLabel: z.string().max(120).optional(),
-  pricingModel: z.string().max(80).optional(),
+  selectedIndustries: z.array(trimmedMax(100)).optional(),
+  professionalRoles: z.array(trimmedMax(100)).optional(),
+  whatBringsYouHere: z.array(trimmedMax(100)).optional(),
+  fullName: trimmedMax(120).refine((s) => s.length >= 1, "Full name is required").optional(),
+  designation: trimmedMax(120).optional(),
+  location: trimmedMax(120).optional(),
+  phone: trimmedMax(40).optional(),
+  bio: trimmedMax(2000).optional(),
+  ambitions: trimmedMax(1000).optional(),
+  workingStyle: trimmedMax(120).optional(),
+  availabilityLabel: trimmedMax(120).optional(),
+  pricingModel: trimmedMax(80).optional(),
   ecosystemPrefs: z.record(z.string(), z.boolean()).optional(),
   skills: z
     .array(
       z.object({
-        name: z.string().min(1).max(80),
-        proficiency: z.enum(["expert", "advanced", "intermediate"]).default("advanced"),
+        name: trimmedMax(80),
+        proficiency: z.preprocess(
+          normalizeProficiency,
+          z.enum(["expert", "advanced", "intermediate"])
+        ),
       })
     )
+    .transform((items) => items.filter((item) => item.name.length > 0))
     .optional(),
   portfolioLinks: z
     .array(
       z.object({
-        title: z.string().min(1).max(120),
-        url: z.string().max(500),
+        title: z
+          .string()
+          .transform((s) => (s.trim() || "Portfolio").slice(0, 120)),
+        url: trimmedMax(500),
       })
     )
+    .transform((items) => items.filter((item) => item.url.length > 0))
     .optional(),
-  dnaHighlights: z.array(z.string().max(240)).optional(),
+  dnaHighlights: z
+    .array(trimmedMax(240))
+    .transform((items) => items.filter((item) => item.length > 0))
+    .optional(),
   onboardingStep: z.number().int().min(1).max(10).optional(),
   onboardingCompleted: z.boolean().optional(),
 });

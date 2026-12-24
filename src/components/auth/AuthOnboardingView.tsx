@@ -639,6 +639,7 @@ export function OnboardingWizard({
     workspace: true,
   });
   const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   function toggleItem(list: string[], val: string, setter: (v: string[]) => void) {
     setter(list.includes(val) ? list.filter((x) => x !== val) : [...list, val]);
@@ -677,9 +678,9 @@ export function OnboardingWizard({
       const json = await res.json().catch(() => ({}));
       if (res.ok && json.result) {
         const s = json.result as PersonalOnboardingSynthesis;
-        if (s.profession) setProfession(s.profession);
-        if (s.bio) setBio(s.bio);
-        if (s.workingStyle) setWorkingStyle(s.workingStyle);
+        if (s.profession) setProfession(String(s.profession).trim().slice(0, 120));
+        if (s.bio) setBio(String(s.bio).trim().slice(0, 1800));
+        if (s.workingStyle) setWorkingStyle(String(s.workingStyle).trim().slice(0, 120));
         if (s.availabilityLabel) {
           const av = s.availabilityLabel.toLowerCase();
           if (av.includes("full")) setAvailabilityLabel("Full-time");
@@ -696,9 +697,30 @@ export function OnboardingWizard({
           else if (pm.includes("hour") || pm.includes("retain")) setPricingModel("Hourly");
           else setPricingModel("Per Project");
         }
-        if (s.goalsSummary) setGoalsFocus(s.goalsSummary);
-        if (s.skills?.length) setSkillsList(s.skills);
-        if (s.understandingBullets?.length) setDnaBullets(s.understandingBullets);
+        if (s.goalsSummary) setGoalsFocus(String(s.goalsSummary).trim().slice(0, 900));
+        if (s.skills?.length) {
+          const cleanedSkills = s.skills
+            .map((sk) => {
+              const name = String(sk?.name ?? "").trim().slice(0, 80);
+              const rawProf = String(sk?.proficiency ?? "").toLowerCase();
+              const proficiency: "expert" | "advanced" | "intermediate" =
+                rawProf.includes("expert") || rawProf.includes("senior")
+                  ? "expert"
+                  : rawProf.includes("inter") || rawProf.includes("begin")
+                  ? "intermediate"
+                  : "advanced";
+              return { name, proficiency };
+            })
+            .filter((sk) => sk.name.length > 0);
+          if (cleanedSkills.length > 0) setSkillsList(cleanedSkills);
+        }
+        if (s.understandingBullets?.length) {
+          setDnaBullets(
+            s.understandingBullets
+              .map((b) => String(b ?? "").trim().slice(0, 240))
+              .filter(Boolean)
+          );
+        }
         const parts: string[] = [];
         if (json.filesAnalyzed > 0) parts.push(`${json.filesAnalyzed} file(s) read`);
         if (json.linksFetched > 0) parts.push(`${json.linksFetched} link(s) crawled`);
@@ -743,8 +765,30 @@ export function OnboardingWizard({
 
   async function finishSetup(quickSkip = false) {
     setSaving(true);
+    setSubmitError(null);
     try {
-      await fetch("/api/v1/me/onboarding", {
+      const normalizedSkills = quickSkip
+        ? []
+        : skillsList
+            .map((sk) => {
+              const name = String(sk.name || "").trim().slice(0, 80);
+              const p = String(sk.proficiency || "").toLowerCase();
+              const proficiency: "expert" | "advanced" | "intermediate" =
+                p === "expert" || p === "intermediate" ? p : "advanced";
+              return { name, proficiency };
+            })
+            .filter((sk) => sk.name.length > 0);
+
+      const normalizedDna = quickSkip
+        ? []
+        : [
+            ...dnaBullets.map((b) => b.trim().slice(0, 240)).filter(Boolean),
+            ...(selectedAgents.length
+              ? [`Toolkit: ${selectedAgents.join(", ")}`.slice(0, 240)]
+              : []),
+          ];
+
+      const res = await fetch("/api/v1/me/onboarding", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -755,28 +799,40 @@ export function OnboardingWizard({
             : goalsTags.length > 0
             ? goalsTags
             : ["get_work_done"],
-          fullName: fullName.trim() || initialName || "CERA Member",
-          designation: profession.trim() || roles[0] || "",
-          location: location.trim(),
-          bio: bio.trim(),
-          ambitions: quickSkip ? "" : goalsFocus.trim(),
-          workingStyle,
-          availabilityLabel,
-          pricingModel,
+          fullName: (fullName.trim() || initialName || "CERA Member").slice(0, 120),
+          designation: (profession.trim() || roles[0] || "").slice(0, 120),
+          location: location.trim().slice(0, 120),
+          bio: bio.trim().slice(0, 1800),
+          ambitions: quickSkip ? "" : goalsFocus.trim().slice(0, 900),
+          workingStyle: workingStyle.trim().slice(0, 120),
+          availabilityLabel: availabilityLabel.trim().slice(0, 120),
+          pricingModel: pricingModel.trim().slice(0, 80),
           ecosystemPrefs,
-          skills: quickSkip ? [] : skillsList,
-          portfolioLinks: quickSkip ? [] : portfolioLinks,
-          dnaHighlights: quickSkip
+          skills: normalizedSkills,
+          portfolioLinks: quickSkip
             ? []
-            : [
-                ...dnaBullets,
-                ...(selectedAgents.length ? [`Toolkit: ${selectedAgents.join(", ")}`] : []),
-              ],
+            : portfolioLinks
+                .map((l) => ({
+                  title: (l.title.trim() || "Portfolio").slice(0, 120),
+                  url: l.url.trim().slice(0, 500),
+                }))
+                .filter((l) => l.url.length > 0),
+          dnaHighlights: normalizedDna,
           onboardingStep: 10,
           onboardingCompleted: true,
         }),
       });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        const firstIssue = Array.isArray(errJson?.issues) && errJson.issues[0]
+          ? ` (${errJson.issues[0].path?.join(".") || "field"}: ${errJson.issues[0].message})`
+          : "";
+        setSubmitError((errJson?.error || `Save failed (${res.status})`) + firstIssue);
+        return;
+      }
       await onComplete();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : "Failed to save onboarding setup");
     } finally {
       setSaving(false);
     }
@@ -1411,6 +1467,12 @@ export function OnboardingWizard({
                   </div>
                 ))}
               </div>
+
+              {submitError && (
+                <p className="rounded-xl border border-rose-500/40 bg-rose-500/12 px-3 py-2 text-xs text-rose-300">
+                  {submitError}
+                </p>
+              )}
 
               <div className="flex gap-2">
                 <OutlineButton onClick={() => setStep(4)} className="px-4 py-2 text-xs">
