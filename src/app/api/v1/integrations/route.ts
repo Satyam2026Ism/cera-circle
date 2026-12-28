@@ -40,7 +40,7 @@ function resolveBaseUrl(req: NextRequest): string {
 const IntegrationsPostSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("start_oauth"),
-    providerKey: z.enum(["gmail", "slack", "youtube", "crm", "whatsapp", "instagram"]),
+    providerKey: z.enum(["gmail", "slack", "youtube", "crm", "whatsapp", "instagram", "linkedin", "x", "facebook"]),
   }),
   z.object({
     action: z.literal("connect_tally"),
@@ -48,11 +48,11 @@ const IntegrationsPostSchema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("disconnect"),
-    providerKey: z.enum(["gmail", "slack", "youtube", "tally", "crm", "whatsapp", "instagram"]),
+    providerKey: z.enum(["gmail", "slack", "youtube", "tally", "crm", "whatsapp", "instagram", "linkedin", "x", "facebook"]),
   }),
   z.object({
     action: z.literal("test_connection"),
-    providerKey: z.enum(["gmail", "slack", "youtube", "tally", "crm", "whatsapp", "instagram"]),
+    providerKey: z.enum(["gmail", "slack", "youtube", "tally", "crm", "whatsapp", "instagram", "linkedin", "x", "facebook"]),
   }),
   z.object({
     action: z.literal("update_slack_mapping"),
@@ -61,7 +61,7 @@ const IntegrationsPostSchema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("execute"),
-    providerKey: z.enum(["gmail", "slack", "youtube", "tally", "crm", "whatsapp", "instagram"]),
+    providerKey: z.enum(["gmail", "slack", "youtube", "tally", "crm", "whatsapp", "instagram", "linkedin", "x", "facebook"]),
     actionId: z.string().min(1),
     idempotencyKey: z.string().min(6).max(120),
     taskId: z.string().nullable().optional(),
@@ -71,7 +71,7 @@ const IntegrationsPostSchema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("manual_fallback"),
-    providerKey: z.enum(["gmail", "slack", "youtube", "tally", "crm", "whatsapp", "instagram"]),
+    providerKey: z.enum(["gmail", "slack", "youtube", "tally", "crm", "whatsapp", "instagram", "linkedin", "x", "facebook"]),
     taskId: z.string().nullable().optional(),
     projectName: z.string().nullable().optional(),
     proofUrl: z.string().max(500).optional(),

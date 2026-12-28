@@ -973,3 +973,251 @@ export const circleConnections = pgTable("circle_connections", {
   status: text("status").notNull().default("connected"), // 'connected' | 'joined' | 'saved'
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
+
+// ============================================================
+// 11. Full Community Experience (Pulse, SOS, Circles, Arena, Meetups)
+// ============================================================
+
+export const communityPreferences = pgTable("community_preferences", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  goalsJson: jsonb("goals_json").$type<string[]>().notNull().default([]),
+  interestsJson: jsonb("interests_json").$type<string[]>().notNull().default([]),
+  city: text("city").notNull().default("Indore"),
+  onboardingDone: boolean("onboarding_done").notNull().default(false),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const circleSosRequests = pgTable("circle_sos_requests", {
+  id: text("id").primaryKey(),
+  authorUserId: text("author_user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  authorName: text("author_name").notNull(),
+  authorAvatarUrl: text("author_avatar_url").notNull().default(""),
+  categoryLabel: text("category_label").notNull().default("URGENT"),
+  title: text("title").notNull(),
+  description: text("description").notNull().default(""),
+  city: text("city").notNull().default("Indore"),
+  area: text("area").notNull().default(""),
+  timeWindow: text("time_window").notNull().default("Within 2 hours"),
+  industry: text("industry").notNull().default("Events & Experiences"),
+  mediaUrl: text("media_url").notNull().default(""),
+  radiusScope: text("radius_scope").notNull().default("Nearby opted-in equipment providers"),
+  privateRepliesOnly: boolean("private_replies_only").notNull().default(true),
+  status: text("status").notNull().default("open"), // 'open' | 'resolved'
+  isSampleDemo: boolean("is_sample_demo").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const circleSosReplies = pgTable("circle_sos_replies", {
+  id: text("id").primaryKey(),
+  sosId: text("sos_id")
+    .notNull()
+    .references(() => circleSosRequests.id, { onDelete: "cascade" }),
+  authorUserId: text("author_user_id").notNull(),
+  authorName: text("author_name").notNull(),
+  authorRole: text("author_role").notNull().default(""),
+  message: text("message").notNull(),
+  isPrivate: boolean("is_private").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const circleGroups = pgTable("circle_groups", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  slug: text("slug").notNull(),
+  industry: text("industry").notNull().default("Events & Experiences"),
+  city: text("city").notNull().default("Indore"),
+  visibility: text("visibility").notNull().default("public"), // 'public' | 'private'
+  description: text("description").notNull().default(""),
+  hostName: text("host_name").notNull(),
+  hostUserId: text("host_user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  hostAvatarUrl: text("host_avatar_url").notNull().default(""),
+  coverUrl: text("cover_url").notNull().default(""),
+  memberCount: integer("member_count").notNull().default(1),
+  ritualsJson: jsonb("rituals_json")
+    .$type<Array<{ title: string; cadence: string; imageUrl?: string }>>()
+    .notNull()
+    .default([]),
+  rules: text("rules").notNull().default("Ask before sharing client files."),
+  subGroupsJson: jsonb("sub_groups_json")
+    .$type<Array<{ name: string; imageUrl?: string; memberCount?: number }>>()
+    .notNull()
+    .default([]),
+  approvalRequired: boolean("approval_required").notNull().default(false),
+  discussionsEnabled: boolean("discussions_enabled").notNull().default(true),
+  resourcesEnabled: boolean("resources_enabled").notNull().default(true),
+  isAiDrafted: boolean("is_ai_drafted").notNull().default(false),
+  isSampleDemo: boolean("is_sample_demo").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const circleGroupMembers = pgTable("circle_group_members", {
+  id: text("id").primaryKey(),
+  groupId: text("group_id")
+    .notNull()
+    .references(() => circleGroups.id, { onDelete: "cascade" }),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  role: text("role").notNull().default("member"), // 'owner' | 'host' | 'member'
+  status: text("status").notNull().default("joined"), // 'joined' | 'pending'
+  joinedAt: timestamp("joined_at").notNull().defaultNow(),
+});
+
+export const circleGroupResources = pgTable("circle_group_resources", {
+  id: text("id").primaryKey(),
+  groupId: text("group_id")
+    .notNull()
+    .references(() => circleGroups.id, { onDelete: "cascade" }),
+  fileName: text("file_name").notNull(),
+  fileType: text("file_type").notNull().default("PDF"), // 'DWG' | 'PDF' | 'XLSX' | 'ZIP'
+  fileSize: text("file_size").notNull().default(""),
+  downloadUrl: text("download_url").notNull().default(""),
+  subGroup: text("sub_group").notNull().default("All"),
+  membersOnly: boolean("members_only").notNull().default(true),
+  uploadedByName: text("uploaded_by_name").notNull().default(""),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const arenaChallenges = pgTable("arena_challenges", {
+  id: text("id").primaryKey(),
+  circleGroupId: text("circle_group_id"),
+  type: text("type").notNull().default("challenge"), // 'challenge' | 'gig'
+  badgeLabel: text("badge_label").notNull().default("DESIGN CHALLENGE"),
+  title: text("title").notNull(),
+  subtitle: text("subtitle").notNull().default(""),
+  orgName: text("org_name").notNull(),
+  prizeLabel: text("prize_label").notNull().default(""),
+  deadlineLabel: text("deadline_label").notNull().default(""),
+  city: text("city").notNull().default("Indore"),
+  industry: text("industry").notNull().default("Events & Experiences"),
+  coverUrl: text("cover_url").notNull().default(""),
+  deliverablesJson: jsonb("deliverables_json").$type<string[]>().notNull().default([]),
+  eligibility: text("eligibility").notNull().default("Open to designers"),
+  evaluationMode: text("evaluation_mode").notNull().default("Jury review"),
+  ipTerms: text("ip_terms")
+    .notNull()
+    .default("Rights retained by creator, separate production agreement"),
+  totalEntriesCount: integer("total_entries_count").notNull().default(0),
+  linkedProjectId: text("linked_project_id"),
+  linkedRfqId: text("linked_rfq_id"),
+  status: text("status").notNull().default("open"), // 'open' | 'evaluating' | 'awarded'
+  isSampleDemo: boolean("is_sample_demo").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const arenaEntries = pgTable("arena_entries", {
+  id: text("id").primaryKey(),
+  challengeId: text("challenge_id")
+    .notNull()
+    .references(() => arenaChallenges.id, { onDelete: "cascade" }),
+  authorUserId: text("author_user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  authorName: text("author_name").notNull(),
+  authorAvatarUrl: text("author_avatar_url").notNull().default(""),
+  title: text("title").notNull(),
+  summary: text("summary").notNull().default(""),
+  portfolioUrl: text("portfolio_url").notNull().default(""),
+  mediaUrl: text("media_url").notNull().default(""),
+  score: integer("score"),
+  status: text("status").notNull().default("submitted"), // 'submitted' | 'eligible' | 'shortlisted' | 'winner' | 'rejected'
+  timelineJson: jsonb("timeline_json")
+    .$type<Array<{ label: string; date: string; done: boolean }>>()
+    .notNull()
+    .default([]),
+  juryNote: text("jury_note").notNull().default(""),
+  isSampleDemo: boolean("is_sample_demo").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const circleMeetups = pgTable("circle_meetups", {
+  id: text("id").primaryKey(),
+  circleGroupId: text("circle_group_id"),
+  kind: text("kind").notNull().default("meetup"), // 'meetup' | 'workshop'
+  title: text("title").notNull(),
+  description: text("description").notNull().default(""),
+  hostName: text("host_name").notNull(),
+  hostUserId: text("host_user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  dateLabel: text("date_label").notNull(),
+  startIso: text("start_iso").notNull().default(""),
+  endIso: text("end_iso").notNull().default(""),
+  locationLabel: text("location_label").notNull(),
+  city: text("city").notNull().default("Indore"),
+  industry: text("industry").notNull().default("Events & Experiences"),
+  coverUrl: text("cover_url").notNull().default(""),
+  capacity: integer("capacity").notNull().default(30),
+  registeredCount: integer("registered_count").notNull().default(0),
+  checkedInCount: integer("checked_in_count").notNull().default(0),
+  waitlistCount: integer("waitlist_count").notNull().default(0),
+  priceLabel: text("price_label").notNull().default("Free"),
+  waitlistEnabled: boolean("waitlist_enabled").notNull().default(true),
+  coHostName: text("co_host_name").notNull().default(""),
+  runOfShowJson: jsonb("run_of_show_json")
+    .$type<Array<{ id: string; label: string; status: "complete" | "live" | "upcoming" }>>()
+    .notNull()
+    .default([]),
+  status: text("status").notNull().default("upcoming"), // 'upcoming' | 'live' | 'completed'
+  isSampleDemo: boolean("is_sample_demo").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const circleMeetupRsvps = pgTable("circle_meetup_rsvps", {
+  id: text("id").primaryKey(),
+  meetupId: text("meetup_id")
+    .notNull()
+    .references(() => circleMeetups.id, { onDelete: "cascade" }),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  attendeeName: text("attendee_name").notNull(),
+  attendeeRole: text("attendee_role").notNull().default(""),
+  passCode: text("pass_code").notNull(),
+  status: text("status").notNull().default("confirmed"), // 'confirmed' | 'waitlisted' | 'checked_in' | 'cancelled'
+  checkedInAt: timestamp("checked_in_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const circlePolls = pgTable("circle_polls", {
+  id: text("id").primaryKey(),
+  circleGroupId: text("circle_group_id"),
+  orgLabel: text("org_label").notNull().default("Indore Event Crew"),
+  question: text("question").notNull(),
+  optionsJson: jsonb("options_json")
+    .$type<Array<{ id: string; label: string; votes: number }>>()
+    .notNull()
+    .default([]),
+  votedByJson: jsonb("voted_by_json")
+    .$type<Record<string, string>>()
+    .notNull()
+    .default({}),
+  suggestedTitle: text("suggested_title").notNull().default(""),
+  suggestedSeats: integer("suggested_seats").notNull().default(30),
+  preferredTime: text("preferred_time").notNull().default("Saturday morning"),
+  status: text("status").notNull().default("open"), // 'open' | 'closed'
+  isSampleDemo: boolean("is_sample_demo").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const circleMessages = pgTable("circle_messages", {
+  id: text("id").primaryKey(),
+  senderUserId: text("sender_user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  senderName: text("sender_name").notNull(),
+  senderAvatarUrl: text("sender_avatar_url").notNull().default(""),
+  recipientUserId: text("recipient_user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  recipientName: text("recipient_name").notNull(),
+  content: text("content").notNull(),
+  readAt: timestamp("read_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});

@@ -179,6 +179,66 @@ export function BrandProviderIcon({
     );
   }
 
+  if (key === "linkedin") {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 32 32"
+        fill="none"
+        className="shrink-0"
+        aria-label="LinkedIn"
+      >
+        <rect x="2" y="2" width="28" height="28" rx="6" fill="#0A66C2" />
+        <path
+          d="M10.5 13.5v10M10.5 9.8a1.4 1.4 0 1 1 0 2.8 1.4 1.4 0 0 1 0-2.8ZM15.5 23.5v-10h3.3v1.4c.7-1 1.8-1.7 3.3-1.7 2.5 0 4.2 1.6 4.2 4.7v5.6h-3.4v-5c0-1.5-.6-2.4-1.9-2.4-1.2 0-2 .9-2 2.4v5h-3.5Z"
+          stroke="#FFFFFF"
+          strokeWidth="1.9"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+
+  if (key === "x") {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 32 32"
+        fill="none"
+        className="shrink-0"
+        aria-label="X"
+      >
+        <rect x="2" y="2" width="28" height="28" rx="7" fill="#111318" stroke="#303642" />
+        <path
+          d="M9.5 9h3.4l4.1 5.6L21.8 9H24l-5.9 6.9L24.5 23h-3.4l-4.4-6-5.2 6H9.3l6.2-7.2L9.5 9Z"
+          fill="#FFFFFF"
+        />
+      </svg>
+    );
+  }
+
+  if (key === "facebook") {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 32 32"
+        fill="none"
+        className="shrink-0"
+        aria-label="Facebook Pages"
+      >
+        <rect x="2" y="2" width="28" height="28" rx="14" fill="#1877F2" />
+        <path
+          d="M17.8 26v-8.8h3l.5-3.5h-3.5v-2.2c0-1 .3-1.7 1.8-1.7h1.9V6.7c-.4-.1-1.5-.2-2.7-.2-2.7 0-4.5 1.6-4.5 4.6v2.6H11.3v3.5h3V26h3.5Z"
+          fill="#FFFFFF"
+        />
+      </svg>
+    );
+  }
+
   if (key === "tally") {
     return (
       <div

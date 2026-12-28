@@ -860,7 +860,7 @@ export async function runPersonalOnboardingSynthesis(params: {
     params.extractedTexts?.length
       ? `Extracted Document & Website Contents:\n${params.extractedTexts.join("\n\n---\n").slice(0, 8000)}`
       : "",
-    `Rules for enum fields: availabilityLabel MUST be one of "Full-time", "Part-time", "Project-based (~25 hrs/week)", or "Weekend / On-Call". pricingModel MUST be one of "Fixed Fee", "Per Project", or "Hourly".`,
+    `Rules for enum fields: availabilityLabel MUST be one of "Full-time", "Part-time", "Project-based (~25 hrs/week)", or "Weekend / On-Call". pricingModel MUST be one of "Fixed Fee", "Per Project", or "Hourly". Keep workingStyle concise (under 85 characters, complete phrase).`,
     `Return strict JSON ONLY matching:`,
     `{"profession": string, "experienceSummary": string, "bio": string, "workingStyle": string, "availabilityLabel": string, "pricingModel": string, "goalsSummary": string, "skills": [{"name": string, "proficiency": "expert"|"advanced"|"intermediate"}], "suggestedTools": string[], "understandingBullets": string[], "clarificationQuestions": string[]}`,
   ]
@@ -1023,5 +1023,79 @@ export async function runIncidentOrClosureAi(params: {
     prompt,
     systemInstruction: buildCeraSystemPrompt(params.context),
     maxOutputTokens: 900,
+  });
+}
+
+export interface IntegrationSetupGuideResult {
+  summary: string;
+  recommendedPath: string;
+  steps: Array<{
+    field: string;
+    whereToClick: string;
+    tip: string;
+  }>;
+  quickTip: string;
+}
+
+export async function runIntegrationSetupGuide(params: {
+  providerKey: string;
+  providerName: string;
+  origin: string;
+  setupSteps: string[];
+  context: CeraPromptContext;
+}): Promise<{
+  data: IntegrationSetupGuideResult;
+  usage: { inputTokens: number; outputTokens: number; totalTokens: number };
+}> {
+  const prompt = [
+    `The user clicked "Find Yours" inside the Setup Guide for "${params.providerName}" (${params.providerKey}) in CERA Circle.`,
+    `Existing user steps:\n${params.setupSteps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`,
+    `IMPORTANT: Write ONLY for an end-user (business owner, freelancer, creator, or operations manager). NEVER instruct them to edit .env.local, Vercel environment variables, create developer OAuth apps, or copy Client IDs/Secrets.`,
+    `Instead, tell them practically where to check their own account settings inside ${params.providerName} (e.g. Google/YouTube channel switcher, Slack workspace channels, Meta Business Suite / WhatsApp Business Manager / Interakt, Instagram Professional settings, TallyPrime F11/Import, or HubSpot/Zoho deal stages) and recommend the best workflow for their business.`,
+    `Return strict JSON ONLY matching:`,
+    `{"summary": string, "recommendedPath": string, "steps": [{"field": string, "whereToClick": string, "tip": string}], "quickTip": string}`,
+  ].join("\n");
+
+  return runStructuredJsonWithFallback<IntegrationSetupGuideResult>({
+    prompt,
+    systemInstruction: buildCeraSystemPrompt(params.context),
+    maxOutputTokens: 850,
+  });
+}
+
+export interface CircleDraftAiResult {
+  name: string;
+  industry: string;
+  city: string;
+  visibility: "public" | "private";
+  description: string;
+  rules: string;
+  rituals: Array<{ title: string; cadence: string }>;
+  subGroups: Array<{ name: string }>;
+  approvalRequired: boolean;
+  discussionsEnabled: boolean;
+  resourcesEnabled: boolean;
+}
+
+export async function runCircleDraftAi(params: {
+  prompt: string;
+  defaultCity?: string;
+  context: CeraPromptContext;
+}): Promise<{
+  data: CircleDraftAiResult;
+  usage: { inputTokens: number; outputTokens: number; totalTokens: number };
+}> {
+  const instruction = [
+    `The user wants to create a new CERA Circle community with this description: "${params.prompt}".`,
+    `Default city hint: "${params.defaultCity || "Indore"}".`,
+    `Draft a realistic, ready-to-launch community setup tailored specifically to the user's request.`,
+    `Return STRICT JSON ONLY matching this schema:`,
+    `{"name": string (3-5 words max), "industry": string, "city": string, "visibility": "public" | "private", "description": string (1-2 concise sentences), "rules": string (1 concise community rule sentence), "rituals": [{"title": string, "cadence": string}] (2 items), "subGroups": [{"name": string}] (2-3 items), "approvalRequired": boolean, "discussionsEnabled": boolean, "resourcesEnabled": boolean}`,
+  ].join("\n");
+
+  return runStructuredJsonWithFallback<CircleDraftAiResult>({
+    prompt: instruction,
+    systemInstruction: buildCeraSystemPrompt(params.context),
+    maxOutputTokens: 650,
   });
 }

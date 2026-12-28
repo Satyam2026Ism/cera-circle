@@ -4,8 +4,11 @@ import { youtubeAdapter } from "./adapters/youtube.adapter";
 import { tallyAdapter } from "./adapters/tally.adapter";
 import {
   crmAdapter,
+  facebookAdapter,
   instagramAdapter,
+  linkedinAdapter,
   whatsappAdapter,
+  xAdapter,
 } from "./adapters/stub-adapters";
 import type { ConnectorAdapter, ProviderKey } from "./types";
 
@@ -17,6 +20,9 @@ const ADAPTER_LIST: ConnectorAdapter[] = [
   crmAdapter,
   whatsappAdapter,
   instagramAdapter,
+  linkedinAdapter,
+  xAdapter,
+  facebookAdapter,
 ];
 
 const ADAPTER_MAP = new Map<ProviderKey, ConnectorAdapter>(

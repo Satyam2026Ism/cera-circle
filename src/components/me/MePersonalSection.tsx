@@ -41,6 +41,7 @@ import { LAUNCH_INDUSTRIES } from "@/lib/constants";
 import { CeraSignatureEmblem } from "@/components/brand/CeraIcons";
 import { AchievementHexBadge } from "@/components/brand/BrandVisuals";
 import { MeStoragePanel } from "@/components/me/MeStoragePanel";
+import { SkillAutocomplete } from "@/components/ui/SkillAutocomplete";
 
 export type PersonalScreen =
   | "landing"
@@ -723,12 +724,14 @@ export function MePersonalSection({
           </div>
 
           <div className="flex flex-col sm:flex-row gap-2 pt-2">
-            <input
-              type="text"
+            <SkillAutocomplete
               value={newSkillName}
-              onChange={(e) => setNewSkillName(e.target.value)}
+              onChange={setNewSkillName}
+              existingSkills={skills.map((s) => s.name)}
+              industries={profile?.selectedIndustries ?? []}
+              onSelectSkill={(skillName) => setNewSkillName(skillName)}
               placeholder="Add skill (e.g. Product Strategy)"
-              className="flex-1 rounded-xl border border-[var(--cera-border)] bg-[var(--cera-input-bg)] px-3 py-2 text-xs text-[var(--cera-text)] outline-none focus:border-[#FF6B00]"
+              className="py-2"
             />
             <select
               value={newSkillProf}
@@ -914,6 +917,60 @@ export function MePersonalSection({
             </GlowCard>
           ))}
         </div>
+
+        {/* Community Portfolio Highlights (Community Flow Screen 24) */}
+        <GlowCard className="p-4 space-y-3 border-[#FF6B00]/25">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-bold">Community Portfolio</p>
+              <p className="text-[11px] text-[var(--cera-text-muted)]">
+                Verified Arena wins, workshop contributions &amp; meetup attendance
+              </p>
+            </div>
+            <Link
+              href="/"
+              className="text-[11px] font-semibold text-[var(--cera-orange-text)] hover:underline whitespace-nowrap"
+            >
+              View Community →
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {[
+              {
+                title: "Folded Light",
+                badge: "Jury winner",
+                img: "/images/seed/arena-folded-light.jpg",
+              },
+              {
+                title: "Stage Lighting Lab",
+                badge: "Contributor",
+                img: "/images/seed/meetup-lighting-lab.jpg",
+              },
+              {
+                title: "Sunday Poha Meet",
+                badge: "Attendance verified",
+                img: "/images/seed/meetup-poha-meet.jpg",
+              },
+            ].map((item) => (
+              <div
+                key={item.title}
+                className="overflow-hidden rounded-xl border border-white/10 bg-[#0E1118]"
+              >
+                <img
+                  src={item.img}
+                  alt={item.title}
+                  className="w-full h-24 object-cover"
+                />
+                <div className="p-2.5">
+                  <p className="text-xs font-bold truncate">{item.title}</p>
+                  <p className="text-[10px] text-[var(--cera-orange-text)] font-semibold mt-0.5">
+                    {item.badge}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </GlowCard>
 
         {/* Portfolio Grid (Uploaded Image 2 + ME Screen 05 style with [↗] link icon) */}
         {portfolio.length === 0 ? (

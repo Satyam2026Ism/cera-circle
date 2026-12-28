@@ -69,10 +69,11 @@ export const whatsappAdapter = makeStubAdapter({
     "Official Meta WhatsApp Cloud API / BSP integration for enquiry alerts, task approvals & vendor reply logging.",
   categoryLabel: "Messaging & Vendors",
   setupHint:
-    "Requires official Meta Business App + WhatsApp Cloud API Phone ID or BSP (Interakt / Gupshup / Twilio). Paused until credentials are ready.",
+    "Requires an active WhatsApp Business Account or BSP (Interakt / Gupshup / Twilio). Manual Fallback is active until linked.",
   setupSteps: [
-    "Register a Meta Business App with WhatsApp Business Cloud API or sign up for a BSP.",
-    "Add WHATSAPP_CLOUD_TOKEN, WHATSAPP_PHONE_NUMBER_ID, and Webhook Verify Token when ready.",
+    "Prepare a verified Meta Business Account and dedicated business phone number (or an Interakt / Gupshup / Twilio account).",
+    "Confirm your business display name in WhatsApp Business Manager so message templates can be approved.",
+    "Until live linking is enabled, CERA's Manual Fallback lets you log WhatsApp alerts & proofs without blocking tasks.",
   ],
   actions: [
     {
@@ -104,16 +105,17 @@ export const whatsappAdapter = makeStubAdapter({
 
 export const instagramAdapter = makeStubAdapter({
   providerKey: "instagram",
-  name: "Instagram Graph API",
+  name: "Instagram API",
   tagline: "Publish approved reels/posts & save permalinks & reach",
   description:
-    "Meta OAuth for Instagram Business/Creator accounts linked to a Facebook Page, publishing approved FileVersions from CERA Storage.",
+    "Connect an Instagram Professional (Business or Creator) account directly via Instagram Login or via a linked Facebook Page to publish approved FileVersions from CERA Storage.",
   categoryLabel: "Social & Media",
   setupHint:
-    "Requires Meta Developer App + Instagram Professional Account linked to a Facebook Page + Meta App Review.",
+    "Supports Instagram Professional (Business or Creator) directly via Instagram Login OR via a linked Facebook Page.",
   setupSteps: [
-    "Create a Meta Developer App with Instagram Graph API permissions.",
-    "Link an Instagram Business/Creator account to a Facebook Page and complete Meta App Review.",
+    "In Instagram Settings -> Account Type & Tools, switch your profile to Professional (Business or Creator).",
+    "Connect directly via Instagram Login (no Facebook Page required) OR via a linked Facebook Page in Meta Business Suite.",
+    "Until live linking opens, CERA's Manual Fallback lets you attach post URLs & proofs from CERA Storage.",
   ],
   actions: [
     {
@@ -142,6 +144,129 @@ export const instagramAdapter = makeStubAdapter({
   ],
 });
 
+export const linkedinAdapter = makeStubAdapter({
+  providerKey: "linkedin",
+  name: "LinkedIn",
+  tagline: "Publish company page & creator updates directly from project milestones",
+  description:
+    "Sign in with your LinkedIn account or Company Page Admin role to share approved case studies, launches, and event recaps from CERA Storage.",
+  categoryLabel: "Social & Media",
+  setupHint:
+    "Connect your LinkedIn profile or Company Page (Super Admin role for company posts). Manual Fallback active until live linking opens.",
+  setupSteps: [
+    "Keep your LinkedIn personal login handy (for Company Page posts, ensure you are listed as a Page Super Admin).",
+    "Prepare approved visuals or PDFs in CERA Storage to attach to posts and milestone announcements.",
+    "Until live OAuth opens, use Manual Fallback to log published LinkedIn post URLs directly on your task.",
+  ],
+  actions: [
+    {
+      actionId: "publish_linkedin_post",
+      label: "Publish Update to LinkedIn",
+      description:
+        "Post an approved update or asset to LinkedIn (uses Manual Fallback until LinkedIn OAuth is activated).",
+      requiresApproval: true,
+      riskLevel: "medium",
+      fields: [
+        {
+          name: "mediaVersionId",
+          label: "Optional Approved Asset from Storage",
+          type: "file_version",
+          required: false,
+        },
+        {
+          name: "caption",
+          label: "Post Copy",
+          type: "textarea",
+          required: true,
+          placeholder: "Excited to share our latest project launch...",
+        },
+      ],
+    },
+  ],
+});
+
+export const xAdapter = makeStubAdapter({
+  providerKey: "x",
+  name: "X (Twitter)",
+  tagline: "Share real-time announcements, event threads & media updates",
+  description:
+    "Connect your X account to publish launch updates, live event highlights, and approved media directly from CERA Work.",
+  categoryLabel: "Social & Media",
+  setupHint:
+    "Connect any active X (Twitter) handle. Manual Fallback is active so you can attach post links today.",
+  setupSteps: [
+    "Keep your active X (@handle) login ready.",
+    "Draft concise launch copy or event highlights in CERA Work and attach approved Storage media.",
+    "Until live publishing opens, use Manual Fallback to record live X post links & screenshots on tasks.",
+  ],
+  actions: [
+    {
+      actionId: "publish_x_post",
+      label: "Publish Post to X",
+      description:
+        "Share a post or announcement on X (uses Manual Fallback until X OAuth is activated).",
+      requiresApproval: true,
+      riskLevel: "medium",
+      fields: [
+        {
+          name: "mediaVersionId",
+          label: "Optional Media Asset",
+          type: "file_version",
+          required: false,
+        },
+        {
+          name: "text",
+          label: "Post Text (up to 280 chars)",
+          type: "textarea",
+          required: true,
+          placeholder: "Live now! Check out the highlights...",
+        },
+      ],
+    },
+  ],
+});
+
+export const facebookAdapter = makeStubAdapter({
+  providerKey: "facebook",
+  name: "Facebook Pages",
+  tagline: "Publish brand updates, event recaps & reels to your Facebook Page",
+  description:
+    "Optional Facebook Page publishing for brands that manage communities and events on Facebook alongside CERA Circle.",
+  categoryLabel: "Social & Media",
+  setupHint:
+    "Requires Page Admin access to a Facebook Page (separate from standalone Instagram Login). Manual Fallback active.",
+  setupSteps: [
+    "Ensure you have Admin / Full Control access on the Facebook Page you want to publish to.",
+    "Approved graphics and video recaps from CERA Storage can be attached cleanly to Page updates.",
+    "Until live linking opens, log published Page post links via Manual Fallback.",
+  ],
+  actions: [
+    {
+      actionId: "publish_facebook_page_post",
+      label: "Publish to Facebook Page",
+      description:
+        "Publish an update or video to your Facebook Page (uses Manual Fallback until Meta Page OAuth is activated).",
+      requiresApproval: true,
+      riskLevel: "medium",
+      fields: [
+        {
+          name: "mediaVersionId",
+          label: "Optional Approved Asset",
+          type: "file_version",
+          required: false,
+        },
+        {
+          name: "caption",
+          label: "Post Message",
+          type: "textarea",
+          required: true,
+          placeholder: "Event recap & highlights...",
+        },
+      ],
+    },
+  ],
+});
+
 export const crmAdapter = makeStubAdapter({
   providerKey: "crm",
   name: "CRM (HubSpot / Zoho)",
@@ -150,10 +275,11 @@ export const crmAdapter = makeStubAdapter({
     "Pluggable CrmAdapter for HubSpot or Zoho CRM once your target CRM provider is confirmed.",
   categoryLabel: "Sales & CRM",
   setupHint:
-    "CRM connector is paused until target CRM (HubSpot vs Zoho CRM) is selected. Pluggable CrmAdapter interface is ready.",
+    "Supports HubSpot or Zoho CRM workspaces. Manual Fallback is active until your CRM account is linked.",
   setupSteps: [
-    "Confirm whether client uses HubSpot or Zoho CRM.",
-    "Configure CRM Client ID/Secret and webhook secret to enable bidirectional deal sync.",
+    "Ensure you have Admin / Integrations access inside your HubSpot or Zoho CRM workspace.",
+    "Decide which deal stage (e.g. Closed Won) should auto-create a CERA Project and sync notes back.",
+    "Until live CRM sync is linked, CERA logs deal updates cleanly via Manual Fallback.",
   ],
   actions: [
     {

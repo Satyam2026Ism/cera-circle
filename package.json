@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "seed": "node scripts/seed-demo-data.mjs",
+    "seed:reset": "node scripts/seed-demo-data.mjs --reset"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1194.0",
@@ -17,12 +19,17 @@
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",
     "framer-motion": "^15.0.3",
+    "jspdf": "^4.2.1",
+    "jszip": "^3.10.2",
     "lucide-react": "^1.94.0",
+    "mammoth": "^1.13.1",
     "next": "16.5.3",
+    "pdfjs-dist": "^6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "resend": "^6.50.0",
     "tailwind-merge": "^3.7.3",
+    "xlsx": "^0.18.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {

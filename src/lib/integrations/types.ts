@@ -7,6 +7,9 @@ export type ProviderKey =
   | "tally"
   | "whatsapp"
   | "instagram"
+  | "linkedin"
+  | "x"
+  | "facebook"
   | "crm";
 
 export interface ConnectorFieldDef {

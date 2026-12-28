@@ -139,7 +139,7 @@ export function AppShell({
       {/* Desktop Left Sidebar Rail (Theme-Adaptive) */}
       <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 border-r border-[var(--cera-border)] bg-[var(--cera-sidebar-bg)] px-4 py-5 z-30">
         <div className="flex items-center justify-between px-2 mb-5">
-          <Link href="/work" className="hover:opacity-90 transition-opacity">
+          <Link href="/" className="hover:opacity-90 transition-opacity">
             <CeraWordmark />
           </Link>
           <StatusBadge
@@ -181,7 +181,7 @@ export function AppShell({
           {navItems.map((item) => {
             const active =
               activeTab === item.id ||
-              (item.id === "work" && pathname === "/");
+              (item.id === "circle" && pathname === "/");
             const Icon = item.icon;
             return (
               <Link
@@ -330,7 +330,7 @@ export function AppShell({
             <ChevronDown className="w-3 h-3" />
           </button>
           <span className="text-[11px] font-medium text-[var(--cera-text-subtle)]">
-            Strictly Isolated
+            Strictly Yours
           </span>
         </div>
 
@@ -346,7 +346,7 @@ export function AppShell({
           {navItems.map((item) => {
             const active =
               activeTab === item.id ||
-              (item.id === "work" && pathname === "/");
+              (item.id === "circle" && pathname === "/");
             const Icon = item.icon;
 
             if (item.id === "cera") {

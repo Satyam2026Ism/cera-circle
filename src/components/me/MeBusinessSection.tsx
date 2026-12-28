@@ -34,6 +34,7 @@ import {
   SubScreenHeader,
 } from "@/components/ui/Primitives";
 import { BusinessRecord, MePayload } from "@/types/cera";
+import { LocationAutocomplete } from "@/components/ui/LocationAutocomplete";
 import { LAUNCH_INDUSTRIES, BUSINESS_PERMISSION_OPTIONS } from "@/lib/constants";
 import { MeStoragePanel } from "@/components/me/MeStoragePanel";
 import { BusinessSetupWizard } from "@/components/me/BusinessSetupWizard";
@@ -2237,11 +2238,10 @@ export function MeBusinessSection({
             </select>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <input
+            <LocationAutocomplete
               value={ebLocation}
-              onChange={(e) => setEbLocation(e.target.value)}
+              onChange={setEbLocation}
               placeholder="Location"
-              className="rounded-xl border border-[var(--cera-border)] bg-[var(--cera-input-bg)] px-3 py-2 text-xs text-[var(--cera-text)] outline-none"
             />
             <input
               value={ebEstYear}

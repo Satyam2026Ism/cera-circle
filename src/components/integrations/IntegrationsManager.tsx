@@ -4,25 +4,35 @@ import React, { useState } from "react";
 import {
   AlertTriangle,
   Building2,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Compass,
+  Copy,
   Download,
   ExternalLink,
   Hash,
   Plug,
   RefreshCw,
   ShieldCheck,
+  Sparkles,
   Unplug,
   User,
 } from "lucide-react";
 import {
+  CeraAiGeneratedBadge,
   GlowCard,
   ModalSheet,
   OrangeButton,
   OutlineButton,
   StatusBadge,
 } from "@/components/ui/Primitives";
+import {
+  buildFindYoursBundle,
+  generateWebhookVerifyToken,
+} from "@/lib/integrations/find-yours";
+import type { IntegrationSetupGuideResult } from "@/lib/ai/gemini";
 import { BrandProviderIcon } from "@/components/brand/BrandVisuals";
 import type {
   IntegrationConnectionRecord,
@@ -50,6 +60,7 @@ export function IntegrationsManager({
       : "Personal Workspace";
 
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState<"all" | "ready" | "social" | "ops">("all");
   const [expandedSetup, setExpandedSetup] = useState<Record<string, boolean>>({});
   const [tallyModal, setTallyModal] = useState(false);
   const [tallyCompany, setTallyCompany] = useState(
@@ -57,6 +68,60 @@ export function IntegrationsManager({
   );
   const [slackProjectName, setSlackProjectName] = useState("Client Launch");
   const [slackChannelId, setSlackChannelId] = useState("");
+  const [finderItem, setFinderItem] = useState<IntegrationConnectorCatalogItem | null>(null);
+  const [finderVerifyToken, setFinderVerifyToken] = useState("");
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [aiGuideLoading, setAiGuideLoading] = useState(false);
+  const [aiGuideResult, setAiGuideResult] = useState<IntegrationSetupGuideResult | null>(null);
+  const [aiGuideError, setAiGuideError] = useState<string | null>(null);
+
+  function openFindYours(item: IntegrationConnectorCatalogItem) {
+    setFinderItem(item);
+    setFinderVerifyToken(generateWebhookVerifyToken());
+    setCopiedField(null);
+    setAiGuideResult(null);
+    setAiGuideError(null);
+  }
+
+  async function copyFinderValue(label: string, val: string) {
+    try {
+      await navigator.clipboard.writeText(val);
+      setCopiedField(label);
+      window.setTimeout(() => setCopiedField((cur) => (cur === label ? null : cur)), 1800);
+    } catch {
+      onToast("Could not copy automatically — please select and copy the text.");
+    }
+  }
+
+  async function handleAskCeraGuide() {
+    if (!finderItem) return;
+    setAiGuideLoading(true);
+    setAiGuideError(null);
+    try {
+      const origin =
+        typeof window !== "undefined" ? window.location.origin : "https://cera-circle.vercel.app";
+      const res = await fetch("/api/v1/cera/ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "integration_setup_guide",
+          providerKey: finderItem.providerKey,
+          providerName: finderItem.name,
+          origin,
+          setupSteps: finderItem.setupSteps,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.result) {
+        setAiGuideError(json.error || "Could not fetch CERA AI guide right now.");
+        return;
+      }
+      setAiGuideResult(json.result as IntegrationSetupGuideResult);
+      await onRefresh();
+    } finally {
+      setAiGuideLoading(false);
+    }
+  }
 
   function getConn(providerKey: string): IntegrationConnectionRecord | undefined {
     return connections.find((c) => c.providerKey === providerKey);
@@ -219,9 +284,42 @@ export function IntegrationsManager({
         </div>
       </GlowCard>
 
-      {/* All 7 External Connectors */}
+      {/* Connector Filter Bar + External Connectors */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {[
+          { id: "all" as const, label: `All (${catalog.length})` },
+          { id: "ready" as const, label: "Live / Layer 1" },
+          { id: "social" as const, label: "Social & Media" },
+          { id: "ops" as const, label: "Messaging & CRM" },
+        ].map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            onClick={() => setCategoryFilter(f.id)}
+            className={`rounded-full px-3 py-1 text-[11px] font-semibold border cursor-pointer transition-colors ${
+              categoryFilter === f.id
+                ? "bg-[#FF6B00] border-[#FF8C24] text-white"
+                : "border-[var(--cera-border)] bg-[var(--cera-surface)] text-[var(--cera-text-muted)] hover:border-[#FF6B00]/55"
+            }`}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+
       <div className="space-y-2.5">
-        {catalog.map((item) => {
+        {catalog
+          .filter((item) => {
+            if (categoryFilter === "all") return true;
+            if (categoryFilter === "ready") return item.isReadyNow;
+            if (categoryFilter === "social") {
+              return ["youtube", "instagram", "linkedin", "x", "facebook"].includes(
+                item.providerKey
+              );
+            }
+            return ["gmail", "slack", "tally", "whatsapp", "crm"].includes(item.providerKey);
+          })
+          .map((item) => {
           const conn = getConn(item.providerKey);
           const isConnected = conn?.status === "connected";
           const isError =
@@ -357,13 +455,27 @@ export function IntegrationsManager({
               </div>
 
               {setupOpen && (
-                <ol className="rounded-xl border border-[var(--cera-border)] bg-[var(--cera-nested-bg)] p-3 space-y-1.5 text-[11px] text-[var(--cera-text-muted)] list-decimal list-inside">
-                  {item.setupSteps.map((step, i) => (
-                    <li key={i} className="leading-relaxed">
-                      {step}
-                    </li>
-                  ))}
-                </ol>
+                <div className="rounded-xl border border-[var(--cera-border)] bg-[var(--cera-nested-bg)] p-3 space-y-2.5">
+                  <ol className="space-y-1.5 text-[11px] text-[var(--cera-text-muted)] list-decimal list-inside">
+                    {item.setupSteps.map((step, i) => (
+                      <li key={i} className="leading-relaxed">
+                        {step}
+                      </li>
+                    ))}
+                  </ol>
+                  <div className="pt-2 border-t border-[var(--cera-border)]/50 flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-[10px] text-[var(--cera-text-muted)]">
+                      Want account details, direct links, or a CERA walkthrough?
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => openFindYours(item)}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#FF6B00]/55 bg-[#FF6B00]/14 px-3 py-1 text-[11px] font-bold text-[var(--cera-orange-text)] hover:bg-[#FF6B00]/22 transition-colors cursor-pointer"
+                    >
+                      <Compass className="w-3.5 h-3.5" /> Find Yours
+                    </button>
+                  </div>
+                </div>
               )}
 
               {/* Slack Project-to-Channel Mapper when Slack connected */}
@@ -543,6 +655,185 @@ export function IntegrationsManager({
           </div>
         )}
       </GlowCard>
+
+      {/* Find Yours Integration Finder Modal */}
+      {(() => {
+        const finderBundle = finderItem
+          ? buildFindYoursBundle({
+              providerKey: finderItem.providerKey,
+              providerName: finderItem.name,
+              origin:
+                typeof window !== "undefined"
+                  ? window.location.origin
+                  : "https://cera-circle.vercel.app",
+              userEmail: data.user.email,
+              userName: data.user.name,
+              businessName: activeBiz?.name || "",
+              envConfigured: finderItem.envConfigured,
+              verifyToken: finderVerifyToken,
+            })
+          : null;
+
+        return (
+          <ModalSheet
+            open={Boolean(finderItem && finderBundle)}
+            onClose={() => setFinderItem(null)}
+            title={finderItem ? `Find Yours • ${finderItem.name}` : "Find Yours"}
+            subtitle="Auto-detected account details, direct links, and a tailored CERA AI setup guide."
+          >
+            {finderBundle && (
+              <div className="space-y-4 text-xs">
+                <div
+                  className={`rounded-xl border p-3 text-[11px] ${
+                    finderBundle.envConfigured
+                      ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                      : "border-amber-500/40 bg-amber-500/10 text-amber-200"
+                  }`}
+                >
+                  {finderBundle.envStatusText}
+                </div>
+
+                {/* 1. Auto-detected / suggested user details */}
+                <div className="space-y-2">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--cera-orange-text)]">
+                    1. Your Account &amp; Workspace Details
+                  </p>
+                  {finderBundle.autoFields.map((field) => (
+                    <div
+                      key={field.label}
+                      className="rounded-xl border border-[var(--cera-border)] bg-[var(--cera-nested-bg)] p-2.5 space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold">{field.label}</span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {finderBundle.providerKey === "tally" &&
+                            field.label.includes("Company Name") && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setTallyCompany(field.value);
+                                  setFinderItem(null);
+                                  setTallyModal(true);
+                                }}
+                                className="rounded-lg border border-[#FF6B00]/50 bg-[#FF6B00]/15 px-2 py-0.5 text-[10px] font-bold text-[var(--cera-orange-text)] cursor-pointer"
+                              >
+                                Use in Tally →
+                              </button>
+                            )}
+                          {field.copyable && (
+                            <button
+                              type="button"
+                              onClick={() => copyFinderValue(field.label, field.value)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[var(--cera-border)] bg-[var(--cera-surface)] px-2 py-0.5 text-[10px] font-semibold hover:border-[#FF6B00]/60 cursor-pointer"
+                            >
+                              {copiedField === field.label ? (
+                                <>
+                                  <Check className="w-3 h-3 text-emerald-400" /> Copied
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="w-3 h-3" /> Copy
+                                </>
+                              )}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <p className="font-mono text-[11px] text-[var(--cera-text)] break-all bg-[var(--cera-surface)] rounded-lg px-2 py-1 border border-[var(--cera-border)]/60">
+                        {field.value}
+                      </p>
+                      <p className="text-[10px] text-[var(--cera-text-muted)]">
+                        Where it goes: {field.whereToFind}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* 2. Direct account/portal links */}
+                <div className="space-y-2">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--cera-orange-text)]">
+                    2. Quick Links to Your Account Settings
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {finderBundle.portalLinks.map((lnk) => (
+                      <a
+                        key={lnk.url}
+                        href={lnk.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#FF6B00]/45 bg-[#FF6B00]/12 px-3 py-1.5 text-[11px] font-semibold text-[var(--cera-orange-text)] hover:bg-[#FF6B00]/20"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                        {lnk.label}
+                      </a>
+                    ))}
+                  </div>
+                  <p className="text-[10px] text-[var(--cera-text-muted)] leading-relaxed">
+                    {finderBundle.securityNote}
+                  </p>
+                </div>
+
+                {/* 3. Optional CERA AI tailored walkthrough */}
+                <div className="space-y-2 pt-2 border-t border-[var(--cera-border)]">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--cera-orange-text)]">
+                      3. Tailored CERA AI Walkthrough
+                    </p>
+                    <OrangeButton
+                      loading={aiGuideLoading}
+                      onClick={handleAskCeraGuide}
+                      className="px-3.5 py-1.5 text-xs"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" /> Ask CERA Guide (3 credits)
+                    </OrangeButton>
+                  </div>
+
+                  {aiGuideError && (
+                    <p className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-2.5 text-[11px] text-rose-300">
+                      {aiGuideError}
+                    </p>
+                  )}
+
+                  {aiGuideResult && (
+                    <div className="rounded-xl border border-[#FF6B00]/40 bg-[var(--cera-nested-bg)] p-3 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="text-[11px] font-bold text-[var(--cera-text)]">
+                          Recommended Path: {aiGuideResult.recommendedPath}
+                        </span>
+                        <CeraAiGeneratedBadge label="Generated by CERA AI" />
+                      </div>
+                      <p className="text-[11px] text-[var(--cera-text-muted)]">
+                        {aiGuideResult.summary}
+                      </p>
+                      <div className="space-y-1.5">
+                        {aiGuideResult.steps.map((s, idx) => (
+                          <div
+                            key={idx}
+                            className="rounded-lg border border-[var(--cera-border)] bg-[var(--cera-surface)] p-2 space-y-0.5"
+                          >
+                            <p className="text-[11px] font-bold">
+                              {idx + 1}. {s.field}
+                            </p>
+                            <p className="text-[10px] text-[var(--cera-orange-text)]">
+                              Where to click: {s.whereToClick}
+                            </p>
+                            <p className="text-[10px] text-[var(--cera-text-muted)]">{s.tip}</p>
+                          </div>
+                        ))}
+                      </div>
+                      {aiGuideResult.quickTip && (
+                        <p className="text-[10px] text-emerald-300">
+                          Tip: {aiGuideResult.quickTip}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </ModalSheet>
+        );
+      })()}
 
       {/* Tally Layer 1 Modal */}
       <ModalSheet

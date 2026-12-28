@@ -1,20 +1,26 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  AlertTriangle,
   ArrowRight,
   Building2,
+  Calendar,
   CheckCircle2,
   ChevronRight,
+  Compass,
   Heart,
   Image as ImageIcon,
+  MapPin,
   MessageSquare,
   Plus,
   Send,
   Share2,
+  SlidersHorizontal,
   Sparkles,
   TrendingUp,
+  Trophy,
   UserPlus,
   Users,
 } from "lucide-react";
@@ -28,7 +34,25 @@ import {
   StatusBadge,
   ToastBanner,
 } from "@/components/ui/Primitives";
-import type { CirclePostRecord, MePayload } from "@/types/cera";
+import { CommunityOnboardingCard } from "@/components/community/CommunityOnboardingCard";
+import {
+  CatchUpBanner,
+  CreateSosModal,
+  QuickHelpCard,
+  SosDetailModal,
+} from "@/components/community/CommunityPulseExtras";
+import { CommunityCirclesView } from "@/components/community/CommunityCirclesView";
+import { CommunityArenaView } from "@/components/community/CommunityArenaView";
+import { CommunityMeetupsView } from "@/components/community/CommunityMeetupsView";
+import { CommunityRecapModal } from "@/components/community/CommunityRecapModal";
+import { DirectMessageModal, type DmPeer } from "@/components/community/DirectMessageModal";
+import type {
+  CircleMeetupRecord,
+  CirclePostRecord,
+  CircleSosRecord,
+  CommunityHubPayload,
+  MePayload,
+} from "@/types/cera";
 import { CIRCLE_FEED_ITEMS } from "@/lib/constants";
 import { matchCircleDiscovery } from "@/lib/circle-matching";
 import { formatShortDate } from "@/lib/utils";
@@ -64,6 +88,60 @@ export function CircleTab({
   const [commentText, setCommentText] = useState("");
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+
+  // Full Community Hub state (Pulse | Circles | Arena | Meetups)
+  const [hubSection, setHubSection] = useState<"pulse" | "circles" | "arena" | "meetups">("pulse");
+  const [hub, setHub] = useState<CommunityHubPayload | null>(null);
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [showCatchUp, setShowCatchUp] = useState(false);
+  const [createMenuOpen, setCreateMenuOpen] = useState(false);
+  const [createSosOpen, setCreateSosOpen] = useState(false);
+  const [activeSos, setActiveSos] = useState<CircleSosRecord | null>(null);
+  const [createCircleOpen, setCreateCircleOpen] = useState(false);
+  const [createChallengeOpen, setCreateChallengeOpen] = useState(false);
+  const [createMeetupOpen, setCreateMeetupOpen] = useState(false);
+  const [recapMeetup, setRecapMeetup] = useState<CircleMeetupRecord | null>(null);
+  const [dmOpen, setDmOpen] = useState(false);
+  const [dmPeer, setDmPeer] = useState<DmPeer | null>(null);
+
+  const loadHub = useCallback(async () => {
+    try {
+      const res = await fetch("/api/v1/community", { cache: "no-store" });
+      if (res.ok) {
+        const json = (await res.json()) as CommunityHubPayload;
+        setHub(json);
+        if (activeSos) {
+          const updated = json.sosRequests.find((s) => s.id === activeSos.id);
+          if (updated) setActiveSos(updated);
+        }
+      }
+    } catch {
+      // Keep graceful UI fallback
+    }
+  }, [activeSos]);
+
+  useEffect(() => {
+    loadHub();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function postCommunity(payload: Record<string, unknown>, successMsg: string) {
+    const res = await fetch("/api/v1/community", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: "Action failed" }));
+      setToast(err.error || "Could not save change");
+      return;
+    }
+    await loadHub();
+    if (payload.action === "publish_recap_post") {
+      await onRefresh?.();
+    }
+    setToast(successMsg);
+  }
 
   const firstName = (
     data.personal.profile?.fullName ||
@@ -230,17 +308,41 @@ export function CircleTab({
 
   return (
     <div className="space-y-4">
-      {/* Greeting & Create Post CTA */}
+      {/* Community Hub Header + + Create Chooser */}
       <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
-            Good Morning, {firstName}
+            Community
           </h1>
           <p className="text-xs text-[var(--cera-text-muted)]">
-            Your workspace feed, event highlights, communities &amp; next best actions
+            {hub?.preferences?.city || "Indore"} • Pulse, Circles, Arena &amp; Meetups
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 relative">
+          <button
+            type="button"
+            onClick={() => {
+              setDmPeer(null);
+              setDmOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[var(--cera-surface)] px-3 py-1.5 text-xs font-semibold text-[#D8D8E4] hover:border-[#FF6B00]/50 cursor-pointer relative"
+          >
+            <MessageSquare className="w-3.5 h-3.5 text-[var(--cera-orange-text)]" />
+            <span className="hidden sm:inline">Messages</span>
+            {(hub?.unreadMessagesCount || 0) > 0 && (
+              <span className="rounded-full bg-[var(--cera-orange)] px-1.5 text-[10px] font-bold text-white">
+                {hub?.unreadMessagesCount}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowOnboarding((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[var(--cera-surface)] px-3 py-1.5 text-xs font-semibold text-[#D8D8E4] hover:border-[#FF6B00]/50 cursor-pointer"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--cera-orange-text)]" />
+            <span className="hidden sm:inline">Personalise</span>
+          </button>
           <Link
             href="/me"
             className="inline-flex items-center gap-1.5 rounded-full border border-[#FF6B00]/45 bg-[#FF6B00]/10 px-3 py-1.5 text-xs font-semibold text-[var(--cera-orange-text)]"
@@ -248,13 +350,244 @@ export function CircleTab({
             ME {data.personal.completeness}%
           </Link>
           <OrangeButton
-            onClick={() => setComposeOpen(true)}
+            onClick={() => setCreateMenuOpen((v) => !v)}
             className="px-3.5 py-1.5 text-xs"
           >
-            <Plus className="w-3.5 h-3.5" /> Create Post
+            <Plus className="w-3.5 h-3.5" /> Create
           </OrangeButton>
+
+          {createMenuOpen && (
+            <div className="absolute right-0 top-11 z-40 w-56 rounded-2xl border border-white/15 bg-[#12121A] p-1.5 shadow-2xl space-y-0.5">
+              <button
+                type="button"
+                onClick={() => { setCreateMenuOpen(false); setComposeOpen(true); }}
+                className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-white hover:bg-white/10 text-left cursor-pointer"
+              >
+                <ImageIcon className="w-4 h-4 text-[var(--cera-orange-text)]" /> Post to Pulse
+              </button>
+              <button
+                type="button"
+                onClick={() => { setCreateMenuOpen(false); setCreateSosOpen(true); }}
+                className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-white hover:bg-white/10 text-left cursor-pointer"
+              >
+                <AlertTriangle className="w-4 h-4 text-amber-400" /> Quick Help / SOS
+              </button>
+              <button
+                type="button"
+                onClick={() => { setCreateMenuOpen(false); setHubSection("circles"); setCreateCircleOpen(true); }}
+                className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-white hover:bg-white/10 text-left cursor-pointer"
+              >
+                <Sparkles className="w-4 h-4 text-[var(--cera-orange-text)]" /> Create Circle with CERA
+              </button>
+              <button
+                type="button"
+                onClick={() => { setCreateMenuOpen(false); setHubSection("arena"); setCreateChallengeOpen(true); }}
+                className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-white hover:bg-white/10 text-left cursor-pointer"
+              >
+                <Trophy className="w-4 h-4 text-emerald-400" /> Post Challenge / Gig
+              </button>
+              <button
+                type="button"
+                onClick={() => { setCreateMenuOpen(false); setHubSection("meetups"); setCreateMeetupOpen(true); }}
+                className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-white hover:bg-white/10 text-left cursor-pointer"
+              >
+                <Calendar className="w-4 h-4 text-sky-400" /> Create Workshop / Meetup
+              </button>
+            </div>
+          )}
         </div>
       </div>
+
+      {/* Primary 4 Community Tabs (PDF Flow: Pulse | Circles | Arena | Meetups) */}
+      <div className="flex items-center justify-between gap-2 flex-wrap border-b border-white/10 pb-2.5">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {(
+            [
+              { id: "pulse", label: "Pulse", icon: Sparkles },
+              { id: "circles", label: "Circles", icon: Users },
+              { id: "arena", label: "Arena", icon: Trophy },
+              { id: "meetups", label: "Meetups", icon: Calendar },
+            ] as const
+          ).map((t) => {
+            const Icon = t.icon;
+            const active = hubSection === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setHubSection(t.id)}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                  active
+                    ? "bg-[var(--cera-orange)] text-white shadow-[0_0_20px_rgba(255,107,0,0.3)]"
+                    : "bg-[var(--cera-surface)] text-[#B3B3C3] border border-[var(--cera-border)] hover:text-white"
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-2 text-[11px] text-[#9A9AB0]">
+          <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-[#12121A] px-2.5 py-1">
+            <MapPin className="w-3 h-3 text-[var(--cera-orange-text)]" />
+            {hub?.preferences?.city || "Indore"}
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowCatchUp((v) => !v)}
+            className="inline-flex items-center gap-1 rounded-full border border-[#FF6B00]/35 bg-[#FF6B00]/10 px-2.5 py-1 font-semibold text-[var(--cera-orange-text)] cursor-pointer hover:bg-[#FF6B00]/20"
+          >
+            Catch up <ChevronRight className="w-3 h-3" />
+          </button>
+        </div>
+      </div>
+
+      {/* Optional Community Onboarding (Screens 01-02) */}
+      {showOnboarding && hub && (
+        <CommunityOnboardingCard
+          firstName={firstName}
+          initial={hub.preferences}
+          onClose={() => setShowOnboarding(false)}
+          onSave={async (prefs) => {
+            await postCommunity(
+              { action: "save_preferences", ...prefs },
+              `Pulse personalised for ${prefs.city}!`
+            );
+            setShowOnboarding(false);
+          }}
+        />
+      )}
+
+      {/* CIRCLES VIEW (Screens 06-11) */}
+      {hubSection === "circles" && hub && (
+        <CommunityCirclesView
+          hub={hub}
+          posts={dbPosts}
+          connectedKeys={connectedKeys}
+          userName={data.personal.profile?.fullName || data.user.name || "CERA Member"}
+          createCircleOpen={createCircleOpen}
+          setCreateCircleOpen={setCreateCircleOpen}
+          onToggleCircleMembership={async (groupId) => {
+            await postCommunity(
+              { action: "toggle_circle_membership", groupId },
+              "Circle membership updated"
+            );
+          }}
+          onCreateCircle={async (payload) => {
+            await postCommunity({ action: "create_circle", ...payload }, `Created Circle: ${payload.name}`);
+          }}
+          onConnectMember={async (userId, name, subtitle) => {
+            await toggleConnection(`person:${userId}`, "person", name, subtitle);
+          }}
+          onMessageMember={(peer) => {
+            setDmPeer(peer);
+            setDmOpen(true);
+          }}
+          onAddResource={async (payload) => {
+            await postCommunity(
+              { action: "add_circle_resource", ...payload },
+              `Shared ${payload.fileName} to Circle!`
+            );
+          }}
+          onDeleteResource={async (resourceId) => {
+            await postCommunity(
+              { action: "delete_circle_resource", resourceId },
+              "File removed from Circle"
+            );
+          }}
+          onOpenMeetup={() => {
+            setHubSection("meetups");
+          }}
+          onCreatePostInPulse={() => {
+            setHubSection("pulse");
+            setComposeOpen(true);
+          }}
+        />
+      )}
+
+      {/* ARENA VIEW (Screens 12-16 + 22-23) */}
+      {hubSection === "arena" && hub && (
+        <CommunityArenaView
+          hub={hub}
+          createChallengeOpen={createChallengeOpen}
+          setCreateChallengeOpen={setCreateChallengeOpen}
+          onSubmitEntry={async (payload) => {
+            await postCommunity({ action: "submit_arena_entry", ...payload }, "Arena entry submitted!");
+          }}
+          onScoreEntry={async (payload) => {
+            await postCommunity({ action: "score_arena_entry", ...payload }, "Winner selection updated");
+          }}
+          onSelectQuote={async (quotationId, rfqId) => {
+            await postCommunity(
+              { action: "select_production_quote", quotationId, rfqId },
+              "Shortlisted production vendor selected"
+            );
+          }}
+          onCreateChallenge={async (payload) => {
+            await postCommunity({ action: "create_challenge", ...payload }, "Challenge published to Arena!");
+          }}
+        />
+      )}
+
+      {/* MEETUPS VIEW (Screens 17-21) */}
+      {hubSection === "meetups" && hub && (
+        <CommunityMeetupsView
+          hub={hub}
+          userName={data.personal.profile?.fullName || data.user.name || "CERA Member"}
+          createMeetupOpen={createMeetupOpen}
+          setCreateMeetupOpen={setCreateMeetupOpen}
+          onRsvp={async (meetupId) => {
+            await postCommunity({ action: "rsvp_meetup", meetupId }, "RSVP confirmed — QR Pass ready!");
+          }}
+          onCheckIn={async (payload) => {
+            await postCommunity({ action: "check_in_attendee", ...payload }, "Attendee checked in!");
+          }}
+          onUpdateRunOfShow={async (meetupId, itemId, status) => {
+            await postCommunity({ action: "update_run_of_show", meetupId, itemId, status }, "Run of show updated");
+          }}
+          onCreateMeetup={async (payload) => {
+            await postCommunity({ action: "create_meetup", ...payload }, "Workshop published!");
+          }}
+          onVotePoll={async (pollId, optionId) => {
+            await postCommunity({ action: "vote_poll", pollId, optionId }, "Vote recorded!");
+          }}
+          onOpenRecap={(m) => setRecapMeetup(m)}
+        />
+      )}
+
+      {/* PULSE SECTION (Screens 03-05 + Existing Live Feed & Discovery) */}
+      {hubSection === "pulse" && (
+        <div className="space-y-4">
+          {/* Catch Up Digest (Screen 04) */}
+          {showCatchUp && hub && (
+            <CatchUpBanner
+              latestReplyName="Neha Joshi"
+              activeChallenge={hub.arenaChallenges[0]}
+              upcomingMeetup={hub.meetups[0]}
+              onOpenReply={() => setShowCatchUp(false)}
+              onOpenBrief={() => { setShowCatchUp(false); setHubSection("arena"); }}
+              onOpenMeetup={() => { setShowCatchUp(false); setHubSection("meetups"); }}
+            />
+          )}
+
+          {/* Quick Help / SOS Cards (Screens 03 & 05) */}
+          {hub && hub.sosRequests.length > 0 && (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-[var(--cera-orange-text)] flex items-center gap-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5" /> Quick Help / SOS Nearby
+                </p>
+                <OutlineButton className="px-3 py-1 text-[11px]" onClick={() => setCreateSosOpen(true)}>
+                  <Plus className="w-3 h-3" /> Request Help
+                </OutlineButton>
+              </div>
+              {hub.sosRequests.slice(0, 2).map((sos) => (
+                <QuickHelpCard key={sos.id} sos={sos} onOpenDetail={(s) => setActiveSos(s)} />
+              ))}
+            </div>
+          )}
 
       {/* Featured Banner Carousel */}
       <GlowCard glow className="overflow-hidden relative">
@@ -723,6 +1056,56 @@ export function CircleTab({
           </div>
         )}
       </div>
+
+      {/* Close Pulse wrapper */}
+        </div>
+      )}
+
+      {/* SOS Modals (Screen 05) */}
+      <SosDetailModal
+        sos={activeSos}
+        onClose={() => setActiveSos(null)}
+        onReply={async (sosId, message, isPrivate) => {
+          await postCommunity(
+            { action: "reply_sos", sosId, message, isPrivate },
+            isPrivate ? "Private reply sent!" : "Reply posted!"
+          );
+        }}
+      />
+      <CreateSosModal
+        open={createSosOpen}
+        onClose={() => setCreateSosOpen(false)}
+        defaultCity={hub?.preferences?.city || "Indore"}
+        onCreate={async (payload) => {
+          await postCommunity({ action: "create_sos", ...payload }, "SOS alert sent to nearby crew!");
+        }}
+      />
+
+      {/* Direct Messages Modal (real 1-to-1 Postgres chat) */}
+      <DirectMessageModal
+        open={dmOpen}
+        onClose={() => setDmOpen(false)}
+        currentUserId={data.user.id}
+        peer={dmPeer}
+        onSelectPeer={setDmPeer}
+        threads={hub?.messageThreads || []}
+        onSent={loadHub}
+      />
+
+      {/* Recap Post Modal (Screen 25) */}
+      <CommunityRecapModal
+        open={Boolean(recapMeetup)}
+        onClose={() => setRecapMeetup(null)}
+        authorName={data.personal.profile?.fullName || data.user.name || "CERA Member"}
+        authorAvatar={data.personal.profile?.avatarUrl || ""}
+        initialTitle={recapMeetup ? `${recapMeetup.title} recap` : "Stage Lighting Lab recap"}
+        mediaUrl={recapMeetup?.coverUrl || "/images/seed/meetup-lighting-lab.jpg"}
+        onPublish={async (payload) => {
+          await postCommunity({ action: "publish_recap_post", ...payload }, "Recap published to Community!");
+          setHubSection("pulse");
+        }}
+        onViewCircle={() => setHubSection("circles")}
+      />
 
       {/* Create Post Modal (Execution V09) */}
       <ModalSheet

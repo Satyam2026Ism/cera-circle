@@ -21,8 +21,10 @@ import {
   runAiDraftFill,
   runAskCera,
   runBusinessSetupSynthesis,
+  runCircleDraftAi,
   runExploreListingAssist,
   runIncidentOrClosureAi,
+  runIntegrationSetupGuide,
   runOpportunityOrBriefAi,
   runPersonalOnboardingSynthesis,
   runProjectPlanAndAllocationAi,
@@ -151,6 +153,18 @@ const AiRequestSchema = z.discriminatedUnion("action", [
     clientName: z.string().max(120).default(""),
     outcomesSummary: z.string().min(3).max(1800),
   }),
+  z.object({
+    action: z.literal("integration_setup_guide"),
+    providerKey: z.string().min(1).max(40),
+    providerName: z.string().min(1).max(100),
+    origin: z.string().max(240).default("https://cera-circle.vercel.app"),
+    setupSteps: z.array(z.string()).default([]),
+  }),
+  z.object({
+    action: z.literal("draft_circle"),
+    prompt: z.string().min(3).max(600),
+    city: z.string().max(80).default("Indore"),
+  }),
 ]);
 
 const CREDIT_COSTS = {
@@ -166,6 +180,8 @@ const CREDIT_COSTS = {
   plan_project_ai: 6,
   incident_assist_ai: 4,
   closure_insights_ai: 5,
+  integration_setup_guide: 3,
+  draft_circle: 3,
 } as const;
 
 async function loadScopedPromptContext(
@@ -509,6 +525,26 @@ export async function POST(req: NextRequest) {
       totalTokens = result.usage.totalTokens;
       payload = { ok: true, result: result.data, usage: result.usage };
       txDesc = `Project Closure CERA Insights (${totalTokens} tokens)`;
+    } else if (d.action === "integration_setup_guide") {
+      const result = await runIntegrationSetupGuide({
+        providerKey: d.providerKey,
+        providerName: d.providerName,
+        origin: d.origin,
+        setupSteps: d.setupSteps,
+        context: promptContext,
+      });
+      totalTokens = result.usage.totalTokens;
+      payload = { ok: true, result: result.data, usage: result.usage };
+      txDesc = `Integration Finder (${d.providerName} • ${totalTokens} tokens)`;
+    } else if (d.action === "draft_circle") {
+      const result = await runCircleDraftAi({
+        prompt: d.prompt,
+        defaultCity: d.city,
+        context: promptContext,
+      });
+      totalTokens = result.usage.totalTokens;
+      payload = { ok: true, result: result.data, usage: result.usage };
+      txDesc = `Create Circle Draft (${totalTokens} tokens)`;
     } else {
       const [task] = await db
         .select()

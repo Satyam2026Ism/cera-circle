@@ -16,6 +16,7 @@ import {
   User,
 } from "lucide-react";
 import {
+  CeraAiGeneratedBadge,
   FileUploadButton,
   GlowCard,
   OrangeButton,
@@ -225,6 +226,7 @@ export function ExploreContributeSection({
 
   const [submitting, setSubmitting] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
+  const [aiPolished, setAiPolished] = useState(false);
 
   const activeBiz = data.businesses.find((b) => b.id === selectedBizId) || null;
   const activeEcoMeta =
@@ -337,6 +339,7 @@ export function ExploreContributeSection({
       if (Array.isArray(r.tags) && r.tags.length > 0) {
         setTags(Array.from(new Set([...tags, ...r.tags])).slice(0, 6));
       }
+      setAiPolished(true);
       onToast(`Listing polished via Gemini (${json.creditsUsed} credits used)`);
     } catch (err) {
       onToast(err instanceof Error ? err.message : "AI assist unavailable");
@@ -998,8 +1001,11 @@ export function ExploreContributeSection({
         </div>
 
         <div className="space-y-1">
-          <div className="flex items-center justify-between gap-2">
-            <label className="text-xs font-bold">Capabilities & Summary</label>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
+              <label className="text-xs font-bold">Capabilities & Summary</label>
+              {aiPolished && <CeraAiGeneratedBadge label="Drafted by CERA AI • Editable" />}
+            </div>
             <button
               type="button"
               disabled={aiBusy}
@@ -1164,10 +1170,13 @@ export function ExploreContributeSection({
 
         {/* Pricing / Commercial Model * + Generate */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <label className="text-xs font-bold">
-              Pricing / Commercial Model *
-            </label>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
+              <label className="text-xs font-bold">
+                Pricing / Commercial Model *
+              </label>
+              {aiPolished && <CeraAiGeneratedBadge label="Suggested by CERA AI" />}
+            </div>
             <button
               type="button"
               disabled={aiBusy}

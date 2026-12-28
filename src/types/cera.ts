@@ -561,7 +561,17 @@ export interface CircleConnectionRecord {
 }
 
 export interface IntegrationConnectorCatalogItem {
-  providerKey: "gmail" | "slack" | "youtube" | "tally" | "whatsapp" | "instagram" | "crm";
+  providerKey:
+    | "gmail"
+    | "slack"
+    | "youtube"
+    | "tally"
+    | "whatsapp"
+    | "instagram"
+    | "linkedin"
+    | "x"
+    | "facebook"
+    | "crm";
   name: string;
   tagline: string;
   description: string;
@@ -799,4 +809,263 @@ export interface MePayload {
     connections: IntegrationConnectionRecord[];
     executionLogs: IntegrationExecutionLogRecord[];
   };
+}
+
+// ============================================================
+// Full Community Experience (Pulse, SOS, Circles, Arena, Meetups)
+// ============================================================
+
+export interface CommunityPreferencesRecord {
+  userId: string;
+  goalsJson: string[];
+  interestsJson: string[];
+  city: string;
+  onboardingDone: boolean;
+}
+
+export interface CircleSosReplyRecord {
+  id: string;
+  sosId: string;
+  authorUserId: string;
+  authorName: string;
+  authorRole: string;
+  message: string;
+  isPrivate: boolean;
+  createdAt: string;
+}
+
+export interface CircleSosRecord {
+  id: string;
+  authorUserId: string;
+  authorName: string;
+  authorAvatarUrl: string;
+  categoryLabel: string;
+  title: string;
+  description: string;
+  city: string;
+  area: string;
+  timeWindow: string;
+  industry: string;
+  mediaUrl: string;
+  radiusScope: string;
+  privateRepliesOnly: boolean;
+  status: string;
+  isSampleDemo: boolean;
+  replies: CircleSosReplyRecord[];
+  createdAt: string;
+}
+
+export interface CircleGroupResourceRecord {
+  id: string;
+  groupId: string;
+  fileName: string;
+  fileType: string;
+  fileSize: string;
+  downloadUrl: string;
+  subGroup: string;
+  membersOnly: boolean;
+  uploadedByName: string;
+  createdAt: string;
+}
+
+export interface CircleGroupRecord {
+  id: string;
+  name: string;
+  slug: string;
+  industry: string;
+  city: string;
+  visibility: string;
+  description: string;
+  hostName: string;
+  hostUserId: string;
+  hostAvatarUrl: string;
+  coverUrl: string;
+  memberCount: number;
+  ritualsJson: Array<{ title: string; cadence: string; imageUrl?: string }>;
+  rules: string;
+  subGroupsJson: Array<{ name: string; imageUrl?: string; memberCount?: number }>;
+  approvalRequired: boolean;
+  discussionsEnabled: boolean;
+  resourcesEnabled: boolean;
+  isAiDrafted: boolean;
+  isSampleDemo: boolean;
+  myStatus: "joined" | "pending" | null;
+  myRole: string | null;
+  resources: CircleGroupResourceRecord[];
+  createdAt: string;
+}
+
+export interface ArenaEntryRecord {
+  id: string;
+  challengeId: string;
+  authorUserId: string;
+  authorName: string;
+  authorAvatarUrl: string;
+  title: string;
+  summary: string;
+  portfolioUrl: string;
+  mediaUrl: string;
+  score: number | null;
+  status: string;
+  timelineJson: Array<{ label: string; date: string; done: boolean }>;
+  juryNote: string;
+  isSampleDemo: boolean;
+  createdAt: string;
+}
+
+export interface ArenaChallengeRecord {
+  id: string;
+  circleGroupId: string | null;
+  type: string;
+  badgeLabel: string;
+  title: string;
+  subtitle: string;
+  orgName: string;
+  prizeLabel: string;
+  deadlineLabel: string;
+  city: string;
+  industry: string;
+  coverUrl: string;
+  deliverablesJson: string[];
+  eligibility: string;
+  evaluationMode: string;
+  ipTerms: string;
+  totalEntriesCount: number;
+  linkedProjectId: string | null;
+  linkedRfqId: string | null;
+  status: string;
+  isSampleDemo: boolean;
+  entries: ArenaEntryRecord[];
+  linkedProject: {
+    id: string;
+    name: string;
+    ownerName: string;
+    progressPercent: number;
+    healthStatus: string;
+    awardedVendor: string | null;
+    milestones: Array<{ label: string; status: string }>;
+  } | null;
+  linkedQuotes: Array<{
+    id: string;
+    vendorName: string;
+    totalQuoteLabel: string;
+    deliveryTimeline: string;
+    scopeCoverage: string;
+    commercialTerms: string;
+    isShortlisted: boolean;
+    isSelected: boolean;
+  }>;
+  createdAt: string;
+}
+
+export interface CircleMeetupRsvpRecord {
+  id: string;
+  meetupId: string;
+  userId: string;
+  attendeeName: string;
+  attendeeRole: string;
+  passCode: string;
+  status: string;
+  checkedInAt: string | null;
+  createdAt: string;
+}
+
+export interface CircleMeetupRecord {
+  id: string;
+  circleGroupId: string | null;
+  kind: string;
+  title: string;
+  description: string;
+  hostName: string;
+  hostUserId: string;
+  dateLabel: string;
+  startIso: string;
+  endIso: string;
+  locationLabel: string;
+  city: string;
+  industry: string;
+  coverUrl: string;
+  capacity: number;
+  registeredCount: number;
+  checkedInCount: number;
+  waitlistCount: number;
+  priceLabel: string;
+  waitlistEnabled: boolean;
+  coHostName: string;
+  runOfShowJson: Array<{ id: string; label: string; status: "complete" | "live" | "upcoming" }>;
+  status: string;
+  isSampleDemo: boolean;
+  myRsvp: CircleMeetupRsvpRecord | null;
+  attendees: CircleMeetupRsvpRecord[];
+  createdAt: string;
+}
+
+export interface CirclePollRecord {
+  id: string;
+  circleGroupId: string | null;
+  orgLabel: string;
+  question: string;
+  optionsJson: Array<{ id: string; label: string; votes: number }>;
+  myVoteOptionId: string | null;
+  totalVotes: number;
+  suggestedTitle: string;
+  suggestedSeats: number;
+  preferredTime: string;
+  status: string;
+  isSampleDemo: boolean;
+  createdAt: string;
+}
+
+export interface CircleMessageRecord {
+  id: string;
+  senderUserId: string;
+  senderName: string;
+  senderAvatarUrl: string;
+  recipientUserId: string;
+  recipientName: string;
+  content: string;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface CircleMessageThreadSummary {
+  peerUserId: string;
+  peerName: string;
+  peerAvatarUrl: string;
+  lastMessage: string;
+  lastMessageAt: string;
+  unreadCount: number;
+}
+
+export interface CommunityHubPayload {
+  preferences: CommunityPreferencesRecord;
+  sosRequests: CircleSosRecord[];
+  circles: CircleGroupRecord[];
+  arenaChallenges: ArenaChallengeRecord[];
+  meetups: CircleMeetupRecord[];
+  polls: CirclePollRecord[];
+  unreadMessagesCount: number;
+  messageThreads: CircleMessageThreadSummary[];
+  membersDirectory: Array<{
+    userId: string;
+    name: string;
+    designation: string;
+    industry: string;
+    location: string;
+    avatarUrl: string;
+    skills: string[];
+    mutualConnections: number;
+    sharedCircles: number;
+  }>;
+  partnerBusinesses: Array<{
+    id: string;
+    name: string;
+    industry: string;
+    location: string;
+    logoUrl: string;
+    coverUrl: string;
+    shortDescription: string;
+    serviceCategories: string[];
+    featured: boolean;
+  }>;
 }

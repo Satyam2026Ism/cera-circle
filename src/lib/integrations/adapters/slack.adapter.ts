@@ -89,12 +89,11 @@ export const slackAdapter: ConnectorAdapter = {
     isReadyNow: true,
     categoryLabel: "Team Collaboration",
     setupHint:
-      "Create a free Slack App at api.slack.com/apps and add SLACK_CLIENT_ID, SLACK_CLIENT_SECRET & SLACK_SIGNING_SECRET.",
+      "Connect your team's Slack workspace to send project alerts & interactive approval cards into channels.",
     setupSteps: [
-      "Go to https://api.slack.com/apps -> Create New App -> From scratch.",
-      "Under OAuth & Permissions -> add Redirect URL: <APP_URL>/api/v1/integrations/slack/callback, and Bot Token Scopes: chat:write, channels:read, groups:read.",
-      "Optional for interactive buttons from Slack back into CERA: turn on Interactivity and set Request URL to <PUBLIC_HTTPS_APP_URL>/api/v1/integrations/webhooks/slack.",
-      "Copy Client ID, Client Secret, and Signing Secret from Basic Information into .env.local / Vercel.",
+      "Click Connect above and choose your Slack workspace (workspace admin approval may be required).",
+      "Once connected, map each CERA Project to its target #channel right below on this card.",
+      "Your team can click Approve or Mark Complete right inside Slack messages.",
     ],
   },
 

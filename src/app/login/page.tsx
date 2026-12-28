@@ -12,12 +12,12 @@ export default async function LoginPage({
 }) {
   const ctx = await getAuthenticatedContext();
   if (ctx) {
-    redirect("/me");
+    redirect("/");
   }
   const params = await searchParams;
   const initialError = formatBetterAuthError(
     params.error,
     params.error_description
   );
-  return <AuthView onSuccessPath="/me" initialError={initialError} />;
+  return <AuthView onSuccessPath="/" initialError={initialError} />;
 }

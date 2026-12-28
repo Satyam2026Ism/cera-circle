@@ -55,11 +55,11 @@ export const youtubeAdapter: ConnectorAdapter = {
     isReadyNow: true,
     categoryLabel: "Media & Publishing",
     setupHint:
-      "Uses your existing Google Cloud project. Enable YouTube Data API v3 and add the YouTube redirect URI.",
+      "One-click Google sign-in — connect the Google account that owns your YouTube channel.",
     setupSteps: [
-      "Open Google Cloud Console -> APIs & Services -> Library -> Enable 'YouTube Data API v3'.",
-      "Under Credentials -> your OAuth Client ID -> add Authorized redirect URI: <APP_URL>/api/v1/integrations/youtube/callback.",
-      "Ensure your Google account has an active YouTube Channel and is listed in OAuth Test users.",
+      "Make sure your Google account has an active YouTube Channel created in YouTube Studio.",
+      "Click Connect above and choose the Google account or Brand Account managing that channel.",
+      "Publish approved videos directly from CERA Storage with Private, Unlisted, or Public visibility.",
     ],
   },
 

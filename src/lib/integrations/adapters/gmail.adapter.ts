@@ -154,11 +154,11 @@ export const gmailAdapter: ConnectorAdapter = {
     isReadyNow: true,
     categoryLabel: "Google Workspace",
     setupHint:
-      "Uses your existing Google Cloud project. Enable Gmail API in Google Cloud Console and add the redirect URI.",
+      "One-click Google sign-in — connect your Gmail account to send proposals & track threads.",
     setupSteps: [
-      "Open Google Cloud Console -> APIs & Services -> Library -> Enable 'Gmail API'.",
-      "Under Credentials -> your OAuth Client ID -> add Authorized redirect URI: <APP_URL>/api/v1/integrations/gmail/callback.",
-      "Under OAuth consent screen -> Test users -> add your Gmail email while app status is Testing.",
+      "Click Connect above and sign in with the Google / Gmail account you want to send emails from.",
+      "Approve Gmail send and thread-tracking permissions on the Google sign-in prompt.",
+      "Send scoped proposals, vendor enquiries, and project updates directly from any CERA Work task.",
     ],
   },
 
