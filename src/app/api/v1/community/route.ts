@@ -41,6 +41,7 @@ const CommunityActionSchema = z.discriminatedUnion("action", [
     industry: z.string().max(80).default("Events & Experiences"),
     radiusScope: z.string().max(120).default("Nearby opted-in equipment providers"),
     privateRepliesOnly: z.boolean().default(true),
+    circleGroupId: z.string().nullable().optional(),
     mediaUrl: z.string().max(500).default(""),
   }),
   z.object({
@@ -68,6 +69,8 @@ const CommunityActionSchema = z.discriminatedUnion("action", [
     approvalRequired: z.boolean().default(false),
     discussionsEnabled: z.boolean().default(true),
     resourcesEnabled: z.boolean().default(true),
+    accentColor: z.string().max(24).default("#FF6A00"),
+    inviteAutoApprove: z.boolean().default(true),
     isAiDrafted: z.boolean().default(false),
   }),
   z.object({
@@ -121,6 +124,7 @@ const CommunityActionSchema = z.discriminatedUnion("action", [
     industry: z.string().max(80).default("Events & Experiences"),
     deliverablesJson: z.array(z.string()).default(["Concept deck / portfolio"]),
     ipTerms: z.string().max(240).default("Rights retained by creator, separate production agreement"),
+    circleGroupId: z.string().nullable().optional(),
   }),
   z.object({
     action: z.literal("rsvp_meetup"),
@@ -152,6 +156,7 @@ const CommunityActionSchema = z.discriminatedUnion("action", [
     priceLabel: z.string().max(40).default("Free"),
     waitlistEnabled: z.boolean().default(true),
     coHostName: z.string().max(100).default(""),
+    circleGroupId: z.string().nullable().optional(),
   }),
   z.object({
     action: z.literal("vote_poll"),
@@ -166,6 +171,8 @@ const CommunityActionSchema = z.discriminatedUnion("action", [
     orgLabel: z.string().max(80).default("Indore Event Crew"),
     creatorApproved: z.boolean().default(true),
     photoPermissionConfirmed: z.boolean().default(true),
+    circleGroupId: z.string().nullable().optional(),
+    crossPostGlobal: z.boolean().default(false),
   }),
 ]);
 
@@ -281,6 +288,7 @@ export async function POST(req: NextRequest) {
         mediaUrl: d.mediaUrl,
         radiusScope: d.radiusScope,
         privateRepliesOnly: d.privateRepliesOnly,
+        circleGroupId: d.circleGroupId || null,
         status: "open",
         isSampleDemo: false,
       });
@@ -349,15 +357,22 @@ export async function POST(req: NextRequest) {
 
     case "create_circle": {
       const id = newId("grp");
-      const slug = d.name
+      const baseSlug = d.name
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-|-$/g, "")
-        .slice(0, 48);
+        .slice(0, 40) || id;
+      const existingSlug = await db
+        .select({ id: circleGroups.id })
+        .from(circleGroups)
+        .where(eq(circleGroups.slug, baseSlug))
+        .limit(1);
+      const slug = existingSlug.length > 0 ? `${baseSlug}-${id.slice(-4)}` : baseSlug;
+      const inviteCode = Math.random().toString(36).slice(2, 10).toUpperCase();
       await db.insert(circleGroups).values({
         id,
         name: d.name.trim(),
-        slug: slug || id,
+        slug,
         industry: d.industry,
         city: d.city.trim(),
         visibility: d.visibility,
@@ -379,6 +394,9 @@ export async function POST(req: NextRequest) {
         approvalRequired: d.approvalRequired,
         discussionsEnabled: d.discussionsEnabled,
         resourcesEnabled: d.resourcesEnabled,
+        accentColor: d.accentColor || "#FF6A00",
+        inviteCode,
+        inviteAutoApprove: d.inviteAutoApprove ?? true,
         isAiDrafted: d.isAiDrafted,
         isSampleDemo: false,
       });
@@ -389,7 +407,7 @@ export async function POST(req: NextRequest) {
         role: "owner",
         status: "joined",
       });
-      return NextResponse.json({ ok: true, id });
+      return NextResponse.json({ ok: true, id, slug, inviteCode });
     }
 
     case "send_message": {
@@ -523,6 +541,7 @@ export async function POST(req: NextRequest) {
       const id = newId("chal");
       await db.insert(arenaChallenges).values({
         id,
+        circleGroupId: d.circleGroupId || null,
         type: d.type,
         badgeLabel: d.type === "gig" ? "PAID GIG" : "DESIGN CHALLENGE",
         title: d.title.trim(),
@@ -652,6 +671,7 @@ export async function POST(req: NextRequest) {
       const id = newId("meet");
       await db.insert(circleMeetups).values({
         id,
+        circleGroupId: d.circleGroupId || null,
         kind: d.kind,
         title: d.title.trim(),
         description: d.description.trim(),
@@ -729,6 +749,8 @@ export async function POST(req: NextRequest) {
         mediaJson: d.mediaUrl
           ? [{ id: newId("m"), url: d.mediaUrl, caption: "Creator & photo approved" }]
           : [],
+        circleGroupId: d.circleGroupId || null,
+        crossPostGlobal: Boolean(d.crossPostGlobal),
         isSampleDemo: false,
       });
       return NextResponse.json({ ok: true, id });

@@ -541,6 +541,8 @@ export interface CirclePostRecord {
   hashtagsJson: string[];
   mediaJson: Array<{ id: string; url: string; caption?: string }>;
   linkedProjectId: string | null;
+  circleGroupId?: string | null;
+  crossPostGlobal?: boolean;
   likedByUserIds: string[];
   likesCount: number;
   commentsCount: number;
@@ -887,12 +889,59 @@ export interface CircleGroupRecord {
   approvalRequired: boolean;
   discussionsEnabled: boolean;
   resourcesEnabled: boolean;
+  accentColor: string;
+  inviteCode: string;
+  inviteAutoApprove: boolean;
   isAiDrafted: boolean;
   isSampleDemo: boolean;
   myStatus: "joined" | "pending" | null;
   myRole: string | null;
+  pendingCount?: number;
   resources: CircleGroupResourceRecord[];
   createdAt: string;
+}
+
+export interface CircleGroupMemberItem {
+  id: string;
+  groupId: string;
+  userId: string;
+  name: string;
+  email: string;
+  designation: string;
+  location: string;
+  avatarUrl: string;
+  role: string;
+  status: string;
+  joinedAt: string;
+}
+
+export interface CircleGroupInviteItem {
+  id: string;
+  groupId: string;
+  invitedEmail: string;
+  role: string;
+  inviteToken: string;
+  status: string;
+  invitedByName: string;
+  createdAt: string;
+}
+
+export interface CommunitySpacePayload {
+  group: CircleGroupRecord;
+  canViewContent: boolean;
+  canManage: boolean;
+  isOwner: boolean;
+  inviteValid: boolean;
+  posts: CirclePostRecord[];
+  sosRequests: CircleSosRecord[];
+  arenaChallenges: ArenaChallengeRecord[];
+  meetups: CircleMeetupRecord[];
+  polls: CirclePollRecord[];
+  members: CircleGroupMemberItem[];
+  pendingRequests: CircleGroupMemberItem[];
+  invites: CircleGroupInviteItem[];
+  unreadMessagesCount: number;
+  messageThreads: CircleMessageThreadSummary[];
 }
 
 export interface ArenaEntryRecord {

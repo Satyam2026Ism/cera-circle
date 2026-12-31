@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, ne, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import {
   db,
   userProfiles,
@@ -400,15 +400,18 @@ export async function buildMePayload(
       .select()
       .from(circlePosts)
       .where(
-        isBiz
-          ? or(
-              and(eq(circlePosts.contextType, "business"), eq(circlePosts.businessId, bizId!)),
-              eq(circlePosts.isSampleDemo, true)
-            )
-          : or(
-              and(eq(circlePosts.contextType, "personal"), eq(circlePosts.authorUserId, uid)),
-              eq(circlePosts.isSampleDemo, true)
-            )
+        and(
+          or(isNull(circlePosts.circleGroupId), eq(circlePosts.crossPostGlobal, true)),
+          isBiz
+            ? or(
+                and(eq(circlePosts.contextType, "business"), eq(circlePosts.businessId, bizId!)),
+                eq(circlePosts.isSampleDemo, true)
+              )
+            : or(
+                and(eq(circlePosts.contextType, "personal"), eq(circlePosts.authorUserId, uid)),
+                eq(circlePosts.isSampleDemo, true)
+              )
+        )
       )
       .orderBy(desc(circlePosts.createdAt))
       .limit(30),

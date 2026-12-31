@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowRight,
@@ -64,6 +65,7 @@ export function CircleTab({
   data: MePayload;
   onRefresh?: () => Promise<void>;
 }) {
+  const router = useRouter();
   const [feedView, setFeedView] = useState<
     "All" | "Events" | "Industry" | "Ideas" | "Opportunities" | "Community"
   >("All");
@@ -91,6 +93,9 @@ export function CircleTab({
 
   // Full Community Hub state (Pulse | Circles | Arena | Meetups)
   const [hubSection, setHubSection] = useState<"pulse" | "circles" | "arena" | "meetups">("pulse");
+  const [industryFilter, setIndustryFilter] = useState<
+    "All" | "Events & Experiences" | "Technology" | "Real Estate" | "Fashion"
+  >("All");
   const [hub, setHub] = useState<CommunityHubPayload | null>(null);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showCatchUp, setShowCatchUp] = useState(false);
@@ -122,25 +127,46 @@ export function CircleTab({
 
   useEffect(() => {
     loadHub();
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get("section") === "circles") setHubSection("circles");
+      if (sp.get("create") === "1") {
+        setHubSection("circles");
+        setCreateCircleOpen(true);
+      }
+      const onOpenCreate = () => {
+        setHubSection("circles");
+        setCreateCircleOpen(true);
+      };
+      window.addEventListener("cera:open-create-community", onOpenCreate);
+      const pollTimer = setInterval(() => {
+        void loadHub();
+      }, 6000);
+      return () => {
+        window.removeEventListener("cera:open-create-community", onOpenCreate);
+        clearInterval(pollTimer);
+      };
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function postCommunity(payload: Record<string, unknown>, successMsg: string) {
+  async function postCommunity(payload: Record<string, unknown>, successMsg: string): Promise<Record<string, unknown> | null> {
     const res = await fetch("/api/v1/community", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
+    const json = await res.json().catch(() => null);
     if (!res.ok) {
-      const err = await res.json().catch(() => ({ error: "Action failed" }));
-      setToast(err.error || "Could not save change");
-      return;
+      setToast(json?.error || "Could not save change");
+      return null;
     }
     await loadHub();
     if (payload.action === "publish_recap_post") {
       await onRefresh?.();
     }
     setToast(successMsg);
+    return json;
   }
 
   const firstName = (
@@ -169,6 +195,56 @@ export function CircleTab({
   const activeHero = heroes[heroIdx];
 
   const dbPosts: CirclePostRecord[] = data.circle?.posts || [];
+
+  const matchesCategory = (
+    selected: string,
+    ...texts: Array<string | undefined | null>
+  ): boolean => {
+    if (selected === "All") return true;
+    const blob = texts.filter(Boolean).join(" ").toLowerCase();
+    if (selected === "Events & Experiences") {
+      return /(event|experience|stage|festival|lighting|sound|av|poha|rigging|exhibition|activation|venue ops)/.test(blob);
+    }
+    if (selected === "Technology") {
+      return /(tech|robot|hardware|drone|ai|llm|saas|software|qr|check-in|ar\/vr|interactive|stack)/.test(blob);
+    }
+    if (selected === "Real Estate") {
+      return /(real estate|architect|property|commercial|venue strateg|mall|retail|interior|spatial)/.test(blob);
+    }
+    if (selected === "Fashion") {
+      return /(fashion|runway|couture|editorial|apparel|luxury|styl|model|photographer)/.test(blob);
+    }
+    return blob.includes(selected.toLowerCase());
+  };
+
+  const filteredHub: CommunityHubPayload | null = hub
+    ? {
+        ...hub,
+        circles: hub.circles.filter((c) =>
+          matchesCategory(industryFilter, c.industry, c.name, c.description)
+        ),
+        sosRequests: hub.sosRequests.filter((s) =>
+          matchesCategory(industryFilter, s.industry, s.title, s.description)
+        ),
+        arenaChallenges: hub.arenaChallenges.filter((a) =>
+          matchesCategory(industryFilter, a.industry, a.title, a.subtitle)
+        ),
+        meetups: hub.meetups.filter((m) =>
+          matchesCategory(industryFilter, m.industry, m.title, m.description)
+        ),
+        polls: hub.polls.filter((p) =>
+          industryFilter === "All" ||
+          matchesCategory(industryFilter, p.question, p.orgLabel, p.suggestedTitle)
+        ),
+      }
+    : null;
+
+  const filteredCommunityPosts: CirclePostRecord[] =
+    industryFilter === "All"
+      ? dbPosts
+      : dbPosts.filter((p) =>
+          matchesCategory(industryFilter, p.title, p.content, p.authorRoleLabel, p.tag, (p.hashtagsJson || []).join(" "))
+        );
   const connectedKeys = new Set(
     (data.circle?.connections || []).map((c) => c.targetKey)
   );
@@ -199,8 +275,8 @@ export function CircleTab({
 
   const filteredPosts =
     feedView === "All"
-      ? dbPosts
-      : dbPosts.filter(
+      ? filteredCommunityPosts
+      : filteredCommunityPosts.filter(
           (p) => p.category.toLowerCase() === feedView.toLowerCase()
         );
 
@@ -444,6 +520,35 @@ export function CircleTab({
         </div>
       </div>
 
+      {/* 4 Core Industry Categories Strip (Events & Experiences | Technology | Real Estate | Fashion) */}
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        {(
+          [
+            { id: "All", label: "All Categories" },
+            { id: "Events & Experiences", label: "Events & Experiences" },
+            { id: "Technology", label: "Technology" },
+            { id: "Real Estate", label: "Real Estate" },
+            { id: "Fashion", label: "Fashion" },
+          ] as const
+        ).map((cat) => {
+          const active = industryFilter === cat.id;
+          return (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => setIndustryFilter(cat.id)}
+              className={`rounded-full px-3.5 py-1.5 text-[11px] font-semibold border whitespace-nowrap transition-all cursor-pointer ${
+                active
+                  ? "border-[var(--cera-orange)] bg-[#FF6A00]/16 text-white"
+                  : "border-white/10 bg-[#12121A] text-[#9A9AB0] hover:text-white hover:border-white/25"
+              }`}
+            >
+              {cat.label}
+            </button>
+          );
+        })}
+      </div>
+
       {/* Optional Community Onboarding (Screens 01-02) */}
       {showOnboarding && hub && (
         <CommunityOnboardingCard
@@ -461,10 +566,10 @@ export function CircleTab({
       )}
 
       {/* CIRCLES VIEW (Screens 06-11) */}
-      {hubSection === "circles" && hub && (
+      {hubSection === "circles" && filteredHub && (
         <CommunityCirclesView
-          hub={hub}
-          posts={dbPosts}
+          hub={filteredHub}
+          posts={filteredCommunityPosts}
           connectedKeys={connectedKeys}
           userName={data.personal.profile?.fullName || data.user.name || "CERA Member"}
           createCircleOpen={createCircleOpen}
@@ -476,7 +581,13 @@ export function CircleTab({
             );
           }}
           onCreateCircle={async (payload) => {
-            await postCommunity({ action: "create_circle", ...payload }, `Created Circle: ${payload.name}`);
+            const res = await postCommunity(
+              { action: "create_circle", ...payload },
+              `Created Community: ${payload.name}`
+            );
+            if (res && typeof res.slug === "string") {
+              router.push(`/c/${res.slug}`);
+            }
           }}
           onConnectMember={async (userId, name, subtitle) => {
             await toggleConnection(`person:${userId}`, "person", name, subtitle);
@@ -508,9 +619,9 @@ export function CircleTab({
       )}
 
       {/* ARENA VIEW (Screens 12-16 + 22-23) */}
-      {hubSection === "arena" && hub && (
+      {hubSection === "arena" && filteredHub && (
         <CommunityArenaView
-          hub={hub}
+          hub={filteredHub}
           createChallengeOpen={createChallengeOpen}
           setCreateChallengeOpen={setCreateChallengeOpen}
           onSubmitEntry={async (payload) => {
@@ -532,9 +643,9 @@ export function CircleTab({
       )}
 
       {/* MEETUPS VIEW (Screens 17-21) */}
-      {hubSection === "meetups" && hub && (
+      {hubSection === "meetups" && filteredHub && (
         <CommunityMeetupsView
-          hub={hub}
+          hub={filteredHub}
           userName={data.personal.profile?.fullName || data.user.name || "CERA Member"}
           createMeetupOpen={createMeetupOpen}
           setCreateMeetupOpen={setCreateMeetupOpen}
@@ -573,7 +684,7 @@ export function CircleTab({
           )}
 
           {/* Quick Help / SOS Cards (Screens 03 & 05) */}
-          {hub && hub.sosRequests.length > 0 && (
+          {filteredHub && filteredHub.sosRequests.length > 0 && (
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-bold uppercase tracking-wider text-[var(--cera-orange-text)] flex items-center gap-1.5">
@@ -583,7 +694,7 @@ export function CircleTab({
                   <Plus className="w-3 h-3" /> Request Help
                 </OutlineButton>
               </div>
-              {hub.sosRequests.slice(0, 2).map((sos) => (
+              {filteredHub.sosRequests.slice(0, 2).map((sos) => (
                 <QuickHelpCard key={sos.id} sos={sos} onOpenDetail={(s) => setActiveSos(s)} />
               ))}
             </div>
@@ -1084,7 +1195,10 @@ export function CircleTab({
       {/* Direct Messages Modal (real 1-to-1 Postgres chat) */}
       <DirectMessageModal
         open={dmOpen}
-        onClose={() => setDmOpen(false)}
+        onClose={() => {
+          setDmOpen(false);
+          void loadHub();
+        }}
         currentUserId={data.user.id}
         peer={dmPeer}
         onSelectPeer={setDmPeer}

@@ -53,6 +53,40 @@ export function AppShell({
   } | null>(null);
   const [searching, setSearching] = useState(false);
   const [switchingCtx, setSwitchingCtx] = useState(false);
+  const [myCommunities, setMyCommunities] = useState<
+    Array<{ id: string; name: string; slug: string; accentColor: string; visibility: string }>
+  >([]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/v1/community", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!active || !json?.circles) return;
+        const mine = (json.circles as Array<{
+          id: string;
+          name: string;
+          slug: string;
+          accentColor?: string;
+          visibility: string;
+          myStatus: string | null;
+          myRole: string | null;
+        }>).filter((c) => c.myStatus === "joined" || c.myRole === "owner");
+        setMyCommunities(
+          mine.map((c) => ({
+            id: c.id,
+            name: c.name,
+            slug: c.slug,
+            accentColor: c.accentColor || "#FF6A00",
+            visibility: c.visibility,
+          }))
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
 
   const themeMode = data.control.settings?.themeMode || "dark";
   useEffect(() => {
@@ -210,6 +244,54 @@ export function AppShell({
               </Link>
             );
           })}
+
+          {/* My Communities Switcher */}
+          <div className="pt-4 mt-2 border-t border-[var(--cera-border)] space-y-1.5">
+            <div className="flex items-center justify-between px-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--cera-text-muted)]">
+                My Communities
+              </span>
+              <Link
+                href="/?section=circles&create=1"
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent("cera:open-create-community"));
+                }}
+                className="text-[10px] font-bold text-[var(--cera-orange-text)] hover:underline"
+              >
+                + New
+              </Link>
+            </div>
+            {myCommunities.length === 0 ? (
+              <p className="px-2 text-[11px] text-[var(--cera-text-subtle)]">
+                Join or create one
+              </p>
+            ) : (
+              <div className="space-y-0.5 max-h-40 overflow-y-auto pr-0.5">
+                {myCommunities.map((c) => {
+                  const href = `/c/${c.slug}`;
+                  const isActive = pathname === href;
+                  return (
+                    <Link
+                      key={c.id}
+                      href={href}
+                      className={cn(
+                        "flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors",
+                        isActive
+                          ? "bg-[#FF6B00]/16 text-[var(--cera-text)] font-semibold"
+                          : "text-[var(--cera-text-muted)] hover:bg-[var(--cera-surface-elevated)] hover:text-[var(--cera-text)]"
+                      )}
+                    >
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: c.accentColor }}
+                      />
+                      <span className="truncate">{c.name}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </nav>
 
         <div className="pt-4 pb-16 border-t border-[var(--cera-border)] flex items-center justify-between gap-2">

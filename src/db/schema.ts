@@ -939,6 +939,8 @@ export const circlePosts = pgTable("circle_posts", {
     .notNull()
     .default([]),
   linkedProjectId: text("linked_project_id"),
+  circleGroupId: text("circle_group_id"),
+  crossPostGlobal: boolean("cross_post_global").notNull().default(false),
   likedByUserIds: jsonb("liked_by_user_ids").$type<string[]>().notNull().default([]),
   likesCount: integer("likes_count").notNull().default(0),
   commentsCount: integer("comments_count").notNull().default(0),
@@ -1006,6 +1008,7 @@ export const circleSosRequests = pgTable("circle_sos_requests", {
   mediaUrl: text("media_url").notNull().default(""),
   radiusScope: text("radius_scope").notNull().default("Nearby opted-in equipment providers"),
   privateRepliesOnly: boolean("private_replies_only").notNull().default(true),
+  circleGroupId: text("circle_group_id"),
   status: text("status").notNull().default("open"), // 'open' | 'resolved'
   isSampleDemo: boolean("is_sample_demo").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -1051,6 +1054,9 @@ export const circleGroups = pgTable("circle_groups", {
   approvalRequired: boolean("approval_required").notNull().default(false),
   discussionsEnabled: boolean("discussions_enabled").notNull().default(true),
   resourcesEnabled: boolean("resources_enabled").notNull().default(true),
+  accentColor: text("accent_color").notNull().default("#FF6A00"),
+  inviteCode: text("invite_code").notNull().default(""),
+  inviteAutoApprove: boolean("invite_auto_approve").notNull().default(true),
   isAiDrafted: boolean("is_ai_drafted").notNull().default(false),
   isSampleDemo: boolean("is_sample_demo").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -1067,6 +1073,21 @@ export const circleGroupMembers = pgTable("circle_group_members", {
   role: text("role").notNull().default("member"), // 'owner' | 'host' | 'member'
   status: text("status").notNull().default("joined"), // 'joined' | 'pending'
   joinedAt: timestamp("joined_at").notNull().defaultNow(),
+});
+
+export const circleGroupInvites = pgTable("circle_group_invites", {
+  id: text("id").primaryKey(),
+  groupId: text("group_id")
+    .notNull()
+    .references(() => circleGroups.id, { onDelete: "cascade" }),
+  invitedEmail: text("invited_email").notNull(),
+  role: text("role").notNull().default("member"), // 'member' | 'host'
+  inviteToken: text("invite_token").notNull(),
+  status: text("status").notNull().default("pending"), // 'pending' | 'accepted' | 'revoked'
+  invitedByUserId: text("invited_by_user_id").notNull(),
+  invitedByName: text("invited_by_name").notNull().default(""),
+  acceptedAt: timestamp("accepted_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
 export const circleGroupResources = pgTable("circle_group_resources", {

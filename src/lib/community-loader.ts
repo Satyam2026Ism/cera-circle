@@ -21,7 +21,7 @@ import {
   workTasks,
 } from "@/db";
 import type { CommunityHubPayload } from "@/types/cera";
-import { eq, or } from "drizzle-orm";
+import { eq, isNull, or } from "drizzle-orm";
 
 export async function loadCommunityHubPayload(userId: string): Promise<CommunityHubPayload> {
   const [
@@ -41,7 +41,11 @@ export async function loadCommunityHubPayload(userId: string): Promise<Community
     skillRows,
   ] = await Promise.all([
     db.select().from(communityPreferences).where(eq(communityPreferences.userId, userId)).limit(1),
-    db.select().from(circleSosRequests).orderBy(desc(circleSosRequests.createdAt)),
+    db
+      .select()
+      .from(circleSosRequests)
+      .where(or(isNull(circleSosRequests.circleGroupId), eq(circleSosRequests.isSampleDemo, true)))
+      .orderBy(desc(circleSosRequests.createdAt)),
     db.select().from(circleGroups).orderBy(desc(circleGroups.memberCount)),
     db.select().from(circleGroupMembers),
     db.select().from(circleGroupResources).orderBy(desc(circleGroupResources.createdAt)),
@@ -151,6 +155,8 @@ export async function loadCommunityHubPayload(userId: string): Promise<Community
     })),
     circles: groupRows.map((g) => {
       const myMem = memberRows.find((m) => m.groupId === g.id && m.userId === userId);
+      const isOwner = g.hostUserId === userId || myMem?.role === "owner";
+      const canManage = isOwner || (myMem?.role === "host" && myMem?.status === "joined");
       return {
         id: g.id,
         name: g.name,
@@ -170,10 +176,16 @@ export async function loadCommunityHubPayload(userId: string): Promise<Community
         approvalRequired: g.approvalRequired,
         discussionsEnabled: g.discussionsEnabled,
         resourcesEnabled: g.resourcesEnabled,
+        accentColor: g.accentColor || "#FF6A00",
+        inviteCode: canManage ? g.inviteCode || "" : "",
+        inviteAutoApprove: g.inviteAutoApprove ?? true,
         isAiDrafted: g.isAiDrafted,
         isSampleDemo: g.isSampleDemo,
-        myStatus: myMem ? (myMem.status as "joined" | "pending") : null,
-        myRole: myMem ? myMem.role : null,
+        myStatus: isOwner ? ("joined" as const) : myMem ? (myMem.status as "joined" | "pending") : null,
+        myRole: isOwner ? "owner" : myMem ? myMem.role : null,
+        pendingCount: canManage
+          ? memberRows.filter((m) => m.groupId === g.id && m.status === "pending").length
+          : 0,
         resources: resourceRows
           .filter((r) => r.groupId === g.id)
           .map((r) => ({
